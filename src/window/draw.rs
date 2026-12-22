@@ -102,6 +102,8 @@ pub struct Painter {
     scroll: f32,
     scroll_track: String,
     hover: f32,
+    /// Reflexos do vidro, refeitos só quando o tamanho muda.
+    glass: Option<((u32, u32, u32), Pixmap)>,
     last: Instant,
 }
 
@@ -132,6 +134,7 @@ impl Painter {
             scroll: 0.0,
             scroll_track: String::new(),
             hover: 0.0,
+            glass: None,
             last: Instant::now(),
         })
     }
@@ -178,8 +181,11 @@ impl Painter {
         let all = Area::new(0.0, 0.0, w as f32, h as f32);
         s.rect(all, [0, 0, 0], opacity);
         s.window(app, v, all, dt);
-        if j.cantos > 0 {
-            s.round(all, j.cantos as f32);
+        if j.vidro {
+            s.shine(j.raio() as f32);
+        }
+        if j.raio() > 0 {
+            s.round(all, j.raio() as f32);
         }
         (s.pm, s.hits, s.again)
     }
@@ -214,7 +220,53 @@ fn mix(a: Rgb, b: Rgb, t: f64) -> Rgb {
     std::array::from_fn(|i| (f64::from(a[i]) + (f64::from(b[i]) - f64::from(a[i])) * t).round() as u8)
 }
 
+/// Luz sobre uma placa de vidro de cantos redondos, vinda do alto à esquerda:
+/// um fio claro na borda, forte onde ela encara a luz e no lado oposto, por onde
+/// a luz sai; por dentro, uma faixa que clareia ou escurece com a curvatura.
+fn reflections(w: u32, h: u32, radius: f32, scale: f32) -> Option<Pixmap> {
+    let mut pm = Pixmap::new(w, h)?;
+    let (hw, hh) = (w as f32 / 2.0, h as f32 / 2.0);
+    let r = radius.min(hw).min(hh);
+    let bevel = (12.0 * scale).min(hw).min(hh);
+    for (i, px) in pm.pixels_mut().iter_mut().enumerate() {
+        let (x, y) = ((i as u32 % w) as f32 + 0.5 - hw, (i as u32 / w) as f32 + 0.5 - hh);
+        let (qx, qy) = (x.abs() - (hw - r), y.abs() - (hh - r));
+        let corner = qx.max(0.0).hypot(qy.max(0.0));
+        let depth = r - corner - qx.max(qy).min(0.0);
+        // Para onde a borda mais próxima aponta.
+        let (nx, ny) = if corner > 0.0 {
+            (qx.max(0.0) / corner * x.signum(), qy.max(0.0) / corner * y.signum())
+        } else if qx > qy {
+            (x.signum(), 0.0)
+        } else {
+            (0.0, y.signum())
+        };
+        let facing = -(nx * 0.5 + ny * 0.866);
+        let line = (1.0 - (depth / scale - 0.8).abs() / 0.9).clamp(0.0, 1.0);
+        let slope = (1.0 - depth / bevel).clamp(0.0, 1.0).powi(2);
+        let sheen = (1.0 - (y + hh) / (h as f32 * 0.55)).clamp(0.0, 1.0).powi(2) * 0.07;
+        let rim = if facing > 0.0 { facing * 0.75 } else { -facing * 0.45 };
+        let white = line * (0.12 + rim) + slope * facing.max(0.0) * 0.22 + sheen;
+        let dark = slope * (-facing).max(0.0) * 0.22 * (1.0 - line);
+        let white = white.min(1.0);
+        let (c, a) = ((white * 255.0).round() as u8, ((white + dark * (1.0 - white)) * 255.0).round() as u8);
+        *px = tiny_skia::PremultipliedColorU8::from_rgba(c, c, c, a.max(c))?;
+    }
+    Some(pm)
+}
+
 impl Scene<'_> {
+    fn shine(&mut self, radius: f32) {
+        let (w, h) = (self.pm.width(), self.pm.height());
+        let key = (w, h, (radius * self.scale) as u32);
+        if self.p.glass.as_ref().is_none_or(|(k, _)| *k != key) {
+            self.p.glass = reflections(w, h, radius * self.scale, self.scale).map(|g| (key, g));
+        }
+        if let Some((_, g)) = &self.p.glass {
+            self.pm.draw_pixmap(0, 0, g.as_ref(), &tiny_skia::PixmapPaint::default(), Transform::identity(), None);
+        }
+    }
+
     fn paint(c: Rgb, a: f32) -> Paint<'static> {
         let mut p = Paint::default();
         p.set_color_rgba8(c[0], c[1], c[2], (a.clamp(0.0, 1.0) * 255.0).round() as u8);
@@ -362,8 +414,10 @@ impl Scene<'_> {
             let area = Area::new(0.0, 0.0, all.w, 7.0);
             let thick = if v.mouse.is_some_and(|m| area.has(m)) { 4.0 } else { 2.0 };
             let part = (app.position() / len).clamp(0.0, 1.0) as f32;
-            self.rect(Area::new(0.0, 0.0, all.w, thick), [255; 3], 0.16);
-            self.rect(Area::new(0.0, 0.0, all.w * part, thick), accent, 1.0);
+            // No vidro, a borda é do reflexo: a linha fica logo abaixo.
+            let y = if app.settings.now.janela.vidro { 2.5 } else { 0.0 };
+            self.rect(Area::new(0.0, y, all.w, thick), [255; 3], 0.16);
+            self.rect(Area::new(0.0, y, all.w * part, thick), accent, 1.0);
             self.hits.push((area, Hit::Progress));
         }
         if app.playing() {

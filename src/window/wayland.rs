@@ -250,7 +250,7 @@ impl Window {
         if let Some(e) = &s.effect {
             let region = Region::new(&self.compositor)?;
             if set.desfoque {
-                blur_area(&region, w as i32, h as i32, set.cantos as i32);
+                blur_area(&region, w as i32, h as i32, set.raio() as i32);
             }
             e.set_blur_region(Some(region.wl_region()));
         }

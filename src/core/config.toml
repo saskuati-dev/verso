@@ -11,6 +11,7 @@ sempre_visivel = true   # ficar sobre as outras janelas
 opacidade = 0.65        # 0 = transparente, 1 = sólido
 opacidade_mouse = 0.8   # com o mouse em cima
 desfoque = true         # fundo fosco, onde o sistema oferece
+vidro = false           # vidro líquido: borda que pega luz e cantos redondos
 cantos = 0              # raio dos cantos, em pixels
 
 [texto]

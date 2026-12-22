@@ -22,7 +22,15 @@ pub struct Janela {
     pub opacidade: f64,
     pub opacidade_mouse: f64,
     pub desfoque: bool,
+    pub vidro: bool,
     pub cantos: u32,
+}
+
+impl Janela {
+    /// Raio dos cantos; o vidro precisa de uma borda curva para pegar luz.
+    pub fn raio(&self) -> u32 {
+        if self.vidro { self.cantos.max(18) } else { self.cantos }
+    }
 }
 
 #[derive(Debug, Clone, PartialEq, Deserialize)]
@@ -101,6 +109,7 @@ impl Default for Janela {
             opacidade: 0.65,
             opacidade_mouse: 0.80,
             desfoque: true,
+            vidro: false,
             cantos: 0,
         }
     }
@@ -126,6 +135,7 @@ pub enum Item {
     OpacidadeMouse,
     #[cfg_attr(windows, allow(dead_code))]
     Desfoque,
+    Vidro,
     Cantos,
     Tamanho,
     Alinhamento,
@@ -170,6 +180,7 @@ impl Item {
             OpacidadeMouse,
             #[cfg(unix)]
             Desfoque,
+            Vidro,
             Cantos,
             Tamanho,
             Alinhamento,
@@ -194,6 +205,7 @@ impl Item {
             Self::Opacidade => "Opacidade".into(),
             Self::OpacidadeMouse => "Opacidade com o mouse".into(),
             Self::Desfoque => "Fundo fosco".into(),
+            Self::Vidro => "Vidro líquido".into(),
             Self::Cantos => "Cantos arredondados".into(),
             Self::Tamanho => "Tamanho do texto".into(),
             Self::Alinhamento => "Alinhamento da letra".into(),
@@ -217,6 +229,7 @@ impl Settings {
             Item::Opacidade => format!("{:.0}%", self.janela.opacidade * 100.0),
             Item::OpacidadeMouse => format!("{:.0}%", self.janela.opacidade_mouse * 100.0),
             Item::Desfoque => onoff(self.janela.desfoque),
+            Item::Vidro => onoff(self.janela.vidro),
             Item::Cantos => format!("{} px", self.janela.cantos),
             Item::Tamanho => format!("{}", self.texto.tamanho),
             Item::Alinhamento => match self.texto.alinhamento {
@@ -263,6 +276,7 @@ impl Settings {
                 ("janela", "opacidade_mouse", j.opacidade_mouse.into())
             }
             Item::Desfoque => ("janela", "desfoque", flip(&mut j.desfoque)),
+            Item::Vidro => ("janela", "vidro", flip(&mut j.vidro)),
             Item::Cantos => {
                 j.cantos = step(j.cantos.into(), 4.0 * d, 0.0, 32.0) as u32;
                 ("janela", "cantos", i64::from(j.cantos).into())
