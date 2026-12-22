@@ -1,17 +1,16 @@
 [package]
 name = "verso"
-version = "0.1.0"
+version = "0.2.0"
 edition = "2024"
 license = "MIT"
 repository = "https://github.com/saskuati-dev/verso"
 readme = "README.md"
 authors = ["saskuati-dev"]
-description = "Letra, capa e controles para qualquer player do Linux (MPRIS)"
+description = "Letra, capa e controles para qualquer player, numa janela flutuante ou no terminal"
 
 [dependencies]
 # Motor de letras de BEST8OY/LyricsMPRIS-Rust (veja crates/lyricsmpris/ORIGEM.md).
 lyricsmpris = { path = "crates/lyricsmpris" }
-zbus = { version = "6", default-features = false, features = ["tokio", "service"] }
 tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
 futures-util = "0.3"
 reqwest = { version = "0.13", features = ["gzip"] }
@@ -22,17 +21,32 @@ clap = { version = "4.6", features = ["derive"] }
 serde_json = "1"
 base64 = "0.22"
 dirs = "6"
-rusqlite = { version = "0.44", features = ["bundled"] }
 urlencoding = "2.1"
 unicode-width = "0.2"
 toml_edit = "0.25.22"
 toml = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
-smithay-client-toolkit = { version = "0.21.1", default-features = false }
 cosmic-text = "0.19"
 tiny-skia = "0.12"
+
+[target.'cfg(unix)'.dependencies]
+zbus = { version = "6", default-features = false, features = ["tokio", "service"] }
+rusqlite = { version = "0.44", features = ["bundled"] }
+smithay-client-toolkit = { version = "0.21.1", default-features = false }
 wayland-protocols = { version = "0.32", features = ["client", "staging"] }
 wayland-client = "0.31"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = [
+  "Win32_Foundation", "Win32_Graphics_Gdi", "Win32_System_Console", "Win32_System_LibraryLoader",
+  "Win32_Media", "Win32_Security", "Win32_System_Threading", "Win32_UI_Controls", "Win32_UI_HiDpi", "Win32_UI_Input_KeyboardAndMouse", "Win32_UI_WindowsAndMessaging",
+] }
+
+[build-dependencies]
+embed-resource = "3"
+
+[features]
+player-falso = ["lyricsmpris/player-falso"]
 
 [workspace]
 members = ["crates/lyricsmpris"]

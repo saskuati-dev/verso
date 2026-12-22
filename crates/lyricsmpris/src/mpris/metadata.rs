@@ -23,18 +23,7 @@ fn isrc_enabled() -> bool {
     ISRC_ENABLED.load(Ordering::Relaxed)
 }
 
-/// Track metadata from MPRIS player
-#[derive(Debug, Clone, Default, PartialEq)]
-pub struct TrackMetadata {
-    pub title: String,
-    pub artist: String,
-    pub album: String,
-    pub length: Option<f64>,
-    pub spotify_id: Option<String>,
-    pub isrc: Option<String>,
-    pub youtube_video_id: Option<String>,
-    pub is_local: bool,
-}
+pub use super::track::TrackMetadata;
 
 /// Returns true if an MPRIS `xesam:url` points to a local file (`file://` or `/`).
 pub fn is_local_media_url(url: &str) -> bool {

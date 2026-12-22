@@ -1,4 +1,5 @@
 mod core;
+#[cfg(unix)]
 mod qobuz;
 mod tui;
 mod window;
@@ -6,7 +7,7 @@ mod window;
 use clap::Parser;
 use std::io::IsTerminal;
 
-/// Letra, capa e controles para qualquer player do Linux.
+/// Letra, capa e controles para qualquer player.
 #[derive(Parser)]
 #[command(version, about)]
 struct Args {
@@ -23,13 +24,34 @@ struct Args {
     #[arg(long)]
     terminal: bool,
     /// Ponte que expõe o Qobuz do Wine ao Linux (usada pelo serviço)
+    #[cfg(unix)]
     #[arg(long)]
     ponte_qobuz: bool,
+}
+
+/// Aberto por um clique, o Windows cria um terminal só para o programa: dispensa.
+#[cfg(windows)]
+fn drop_own_console() -> bool {
+    use windows::Win32::System::Console::{FreeConsole, GetConsoleProcessList};
+    // SAFETY: consulta e solta o terminal deste processo.
+    unsafe { GetConsoleProcessList(&mut [0; 2]) == 1 && FreeConsole().is_ok() }
 }
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
+    #[cfg(windows)]
+    {
+        let clicked = std::env::args_os().len() == 1 && (!std::io::stdout().is_terminal() || drop_own_console());
+        if clicked {
+            let r = window::run(None).await;
+            if let Err(e) = &r {
+                window::complain(&e.to_string());
+            }
+            return r;
+        }
+    }
+    #[cfg(unix)]
     if args.ponte_qobuz {
         return qobuz::run().await;
     }

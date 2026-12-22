@@ -1,8 +1,8 @@
 # Arch Linux. Uso: makepkg -si
 pkgname=verso
-pkgver=0.1.0
+pkgver=0.2.0
 pkgrel=1
-pkgdesc="Letra, capa e controles para qualquer player do Linux (MPRIS)"
+pkgdesc="Letra, capa e controles para qualquer player, numa janela flutuante ou no terminal"
 arch=(x86_64)
 url="https://github.com/saskuati-dev/verso"
 license=(MIT)

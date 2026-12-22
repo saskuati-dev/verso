@@ -2,19 +2,45 @@ name: release
 on:
   push:
     tags: ["v*"]
+  workflow_dispatch: # compila e testa tudo sem publicar
 permissions:
   contents: write
 jobs:
+  windows:
+    runs-on: windows-latest
+    env:
+      RUSTFLAGS: -C target-feature=+crt-static
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal && rustup default stable
+      - run: cargo test --release --locked --workspace
+      - run: cargo test --release --locked -p lyricsmpris --lib -- --ignored sessao_real
+      - run: cargo build --release --locked
+      - run: target/release/verso.exe --fontes
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exe
+          path: target/release/verso.exe
   pacotes:
+    needs: windows
     runs-on: ubuntu-22.04 # glibc antiga: o binário abre em mais distros
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: exe
+      - run: sudo apt-get install -y squashfs-tools
       - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc && rustup default stable
       - run: cargo test --release --locked
       - run: cargo build --release --locked
       - run: cargo install --locked cargo-deb cargo-generate-rpm
-      - run: packaging/pacotes.sh
+      - run: packaging/pacotes.sh target/release/verso verso.exe
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pacotes
+          path: dist
       # Se a versão já foi publicada à mão, não mexe nela.
-      - run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+      - if: startsWith(github.ref, 'refs/tags/v')
+        run: gh release view "$GITHUB_REF_NAME" || gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
         env:
           GH_TOKEN: ${{ github.token }}

@@ -4,7 +4,6 @@ version = "3.0.0"
 edition = "2024"
 
 [dependencies]
-zbus = { version = "6", default-features = false, features = ["tokio", "proxy"] }
 reqwest = { version = "0.13", features = ["json", "gzip"] }
 tokio = { version = "1.54", features = ["rt", "rt-multi-thread", "macros", "sync", "time", "signal"] }
 crossterm = { version = "0.29", features = ["event-stream"] }
@@ -35,8 +34,21 @@ sha1 = "0.10"
 sha2 = "0.10"
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter", "fmt"] }
-lofty = "0.25"
 uuid = { version = "1", features = ["v4"] }
+
+[target.'cfg(unix)'.dependencies]
+zbus = { version = "6", default-features = false, features = ["tokio", "proxy"] }
+lofty = "0.25"
+
+[target.'cfg(windows)'.dependencies]
+windows = { version = "0.62", features = ["Media_Control", "Storage_Streams", "Foundation", "Foundation_Collections", "Win32_System_WinRT"] }
+
+[target.'cfg(windows)'.dev-dependencies]
+windows = { version = "0.62", features = ["Media", "Media_Playback"] }
+
+[features]
+# Troca a leitura do Windows por um player de mentira, para testar no Wine.
+player-falso = []
 
 # [profile.release]
 # opt-level = "s"

@@ -1,11 +1,12 @@
 # verso
 
 Letra sincronizada, capa e controles numa **janela flutuante** ou no terminal,
-para **qualquer player do Linux** que use MPRIS: Spotify, VLC, mpv, Firefox, Chrome... e o Qobuz rodando
-no Wine.
+para **qualquer player** no Linux e no Windows: Spotify, VLC, mpv, Firefox,
+Chrome... e o Qobuz, até rodando no Wine.
 
 *Synced lyrics, cover art and controls in an always-on-top overlay or in your
-terminal, for any MPRIS media player on Linux. Interface in Brazilian Portuguese. Written in Rust.*
+terminal, for any media player on Linux (MPRIS) or Windows. Interface in
+Brazilian Portuguese. Written in Rust.*
 
 - Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
 - Letra fora de sincronia? Um clique troca a fonte; a escolha fica salva por música.
@@ -23,7 +24,12 @@ Baixe em [Releases](https://github.com/saskuati-dev/verso/releases):
 | Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (ou `zypper`) |
 | Debian 12+, Ubuntu 22.04+ | `sudo apt install ./verso_*.deb` |
 | Arch | `makepkg -si` com o `packaging/PKGBUILD` |
+| Qualquer uma (glibc 2.35+) | `chmod +x verso-*.AppImage` e abra |
+| Windows 10 (1809) ou 11 | baixe e abra o `verso-*-windows-x86_64.exe` |
 | Outras (glibc 2.35+) | extraia o `.tar.gz` e copie `verso` para o seu `PATH` |
+
+O `.exe` não tem assinatura paga, então o Windows pode avisar que não conhece o
+autor: *Mais informações → Executar assim mesmo*.
 
 Do código-fonte:
 
@@ -78,6 +84,13 @@ Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
 opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
 letra e players a ignorar.
+
+## Windows
+
+Lê os programas que aparecem nos controles de mídia do sistema (Spotify,
+navegadores, Qobuz...). Aberto por um clique, mostra a janela flutuante; chamado
+de um terminal, usa o terminal. O arquivo de ajustes fica em
+`%APPDATA%\verso\config.toml`. Não há fundo fosco.
 
 ## Qobuz no Wine
 

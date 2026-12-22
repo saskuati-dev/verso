@@ -114,9 +114,16 @@ struct Scene<'a> {
 }
 
 impl Painter {
-    pub fn new() -> Self {
-        Self {
-            fonts: FontSystem::new(),
+    pub fn new() -> Result<Self, String> {
+        #[allow(unused_mut)]
+        let mut fonts = FontSystem::new();
+        #[cfg(windows)]
+        fonts.db_mut().set_sans_serif_family("Segoe UI");
+        if fonts.db().is_empty() {
+            return Err("Nenhuma fonte de texto instalada no sistema.".into());
+        }
+        Ok(Self {
+            fonts,
             glyphs: SwashCache::new(),
             shaped: HashMap::new(),
             family: String::new(),
@@ -125,7 +132,7 @@ impl Painter {
             scroll_track: String::new(),
             hover: 0.0,
             last: Instant::now(),
-        }
+        })
     }
 
     /// Texto diagramado; `width` quebra em linhas, sem ele fica numa só.
@@ -148,7 +155,7 @@ impl Painter {
     }
 
     /// Desenha tudo e devolve a imagem, as áreas clicáveis e quando redesenhar.
-    pub fn draw(&mut self, app: &App, v: &View, w: u32, h: u32, scale: u32) -> (Pixmap, Vec<(Area, Hit)>, Again) {
+    pub fn draw(&mut self, app: &App, v: &View, w: u32, h: u32, scale: f32) -> (Pixmap, Vec<(Area, Hit)>, Again) {
         let set = &app.settings.now;
         if self.family != set.texto.fonte {
             self.family.clone_from(&set.texto.fonte);
@@ -156,8 +163,9 @@ impl Painter {
         }
         let dt = self.last.elapsed().as_secs_f32().min(0.1);
         self.last = Instant::now();
-        let pm = Pixmap::new((w * scale).max(1), (h * scale).max(1)).unwrap();
-        let mut s = Scene { p: self, pm, scale: scale as f32, hits: vec![], again: Again::Never };
+        let real = |v: u32| ((v as f32 * scale).round() as u32).max(1);
+        let pm = Pixmap::new(real(w), real(h)).unwrap();
+        let mut s = Scene { p: self, pm, scale, hits: vec![], again: Again::Never };
 
         let goal = f32::from(u8::from(v.mouse.is_some()));
         s.p.hover = approach(s.p.hover, goal, dt * 14.0, 0.01);

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Gera .rpm, .deb e .tar.gz em dist/ a partir de target/release/verso já compilado.
-# Precisa de: cargo install cargo-deb cargo-generate-rpm
+# Gera .rpm, .deb, .AppImage e .tar.gz em dist/ a partir do binário já compilado.
+# Uso: pacotes.sh [BINÁRIO [VERSO.EXE]]
+# Precisa de mksquashfs e de: cargo install cargo-deb cargo-generate-rpm
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bin=${1:-target/release/verso}
@@ -14,4 +15,6 @@ mkdir "dist/$root"
 cp target/release/verso README.md LICENSE packaging/verso.{desktop,svg} packaging/verso-qobuz.service "dist/$root/"
 cp crates/lyricsmpris/LICENSE "dist/$root/LICENSE.lyricsmpris"
 tar -C dist --owner=0 --group=0 -czf "dist/$root.tar.gz" "$root" && rm -r "dist/$root"
+packaging/appimage.sh target/release/verso "dist/verso-$version-x86_64.AppImage"
+[ -z "${2:-}" ] || cp "$2" "dist/verso-$version-windows-x86_64.exe"
 (cd dist && sha256sum -- * > SHA256SUMS && cat SHA256SUMS)

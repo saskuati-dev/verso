@@ -1,4 +1,5 @@
 use clap::Parser;
+#[cfg(unix)]
 use lyricsmpris::mpris::metadata::set_isrc_enabled;
 use lyricsmpris::{Config, apply_toml_and_env};
 use std::error::Error;
@@ -50,6 +51,7 @@ async fn main() -> Result<(), Box<dyn Error + Send + Sync>> {
         std::process::exit(1);
     }
 
+    #[cfg(unix)]
     set_isrc_enabled(cfg.isrc);
 
     start_ui(cfg).await.map_err(|e| {

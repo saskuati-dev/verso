@@ -36,7 +36,7 @@ use crate::event::fetch::{FetchOutcome, spawn_fetch};
 use crate::event::{Event, RetryDirective, ScoredCandidate, process_event, send_update};
 use crate::lyrics::filter::{prepare_lyrics_for_display, prepare_lyrics_for_pipe};
 use crate::lyrics::types::{Lyrics, TrackInfo};
-use crate::mpris::{TrackMetadata, events::MprisEventHandler};
+use crate::mpris::{MprisEventHandler, TrackMetadata};
 use crate::state::{Provider, StateBundle, Update};
 use std::collections::HashSet;
 use std::pin::Pin;
@@ -305,7 +305,7 @@ async fn initialize_with_player(
     );
     let initial_metadata = fetch_initial_metadata(service, config).await;
     let playback_status = crate::mpris::get_playback_status(service).await;
-    let initial_pos = crate::mpris::playback::get_position(service)
+    let initial_pos = crate::mpris::get_position(service)
         .await
         .unwrap_or(0.0);
 
@@ -370,7 +370,7 @@ async fn discover_active_player(config: &LoopConfig) -> Option<String> {
 ///
 /// Track metadata, or default metadata if the fetch fails.
 async fn fetch_initial_metadata(service: &str, _config: &LoopConfig) -> TrackMetadata {
-    match crate::mpris::metadata::get_metadata(service).await {
+    match crate::mpris::get_metadata(service).await {
         Ok(metadata) => metadata,
         Err(e) => {
             tracing::warn!(

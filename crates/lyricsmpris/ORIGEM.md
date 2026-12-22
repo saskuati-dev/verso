@@ -8,3 +8,4 @@ Mudanças feitas aqui:
 - `Update` informa todas as versões de letra encontradas (`sources`), e
   `UiCommand::Show` escolhe uma. A escolha do usuário não é mais trocada por
   uma versão que chegue depois.
+- Leitura do player no Windows (`src/mpris/windows.rs`); D-Bus só no Linux.

@@ -163,7 +163,7 @@ impl Ui {
 
 pub async fn run(pinned: Option<String>) -> Result<(), Box<dyn std::error::Error>> {
     let (mut app, mut events) = App::new([51, 51, 51], pinned)?;
-    let mut term = ratatui::init();
+    let mut term = ratatui::try_init()?;
     crossterm::execute!(std::io::stdout(), EnableMouseCapture)?;
     let mut ui = Ui {
         layout: Layout::default(),

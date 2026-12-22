@@ -260,7 +260,7 @@ async fn emit_fetch_lyrics(
     if !*published_initial {
         *published_initial = true;
         let fresh_pos = if let Some(svc) = ctx.service {
-            crate::mpris::playback::get_position(svc)
+            crate::mpris::get_position(svc)
                 .await
                 .unwrap_or(0.0)
         } else {

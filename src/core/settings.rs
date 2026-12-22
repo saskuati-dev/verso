@@ -101,6 +101,7 @@ pub enum Item {
     SempreVisivel,
     Opacidade,
     OpacidadeMouse,
+    #[cfg_attr(windows, allow(dead_code))]
     Desfoque,
     Cantos,
     Tamanho,
@@ -137,6 +138,7 @@ impl Item {
             SempreVisivel,
             Opacidade,
             OpacidadeMouse,
+            #[cfg(unix)]
             Desfoque,
             Cantos,
             Tamanho,

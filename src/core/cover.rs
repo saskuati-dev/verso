@@ -7,6 +7,10 @@ use std::time::Duration;
 const MAX_BYTES: usize = 12 << 20;
 
 async fn bytes(url: &str) -> Option<Vec<u8>> {
+    #[cfg(windows)]
+    if let Some(key) = url.strip_prefix("smtc:") {
+        return lyricsmpris::mpris::windows::art(key);
+    }
     if let Some(path) = url.strip_prefix("file://") {
         let path = urlencoding::decode(path).ok()?.into_owned();
         // A capa pode ser anunciada um instante antes de o arquivo ficar pronto.

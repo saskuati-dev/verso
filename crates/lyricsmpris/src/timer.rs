@@ -466,6 +466,7 @@ mod tests {
         assert_eq!(paused_anchor.current_position_at(t1), 5.0);
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     #[ignore = "Live real-time comparison test against active media player"]
     async fn test_live_timer_vs_player() {
@@ -535,6 +536,7 @@ mod tests {
         eprintln!("=================================================\n");
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     #[ignore = "Live real-time track transition test against active media player"]
     async fn test_live_track_transition() {
@@ -673,6 +675,7 @@ mod tests {
         eprintln!("===========================================\n");
     }
 
+    #[cfg(unix)]
     #[tokio::test]
     #[ignore = "Live real-time natural song end transition test against active media player"]
     async fn test_live_natural_song_end_transition() {
