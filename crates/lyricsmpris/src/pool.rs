@@ -48,6 +48,8 @@ use tokio::time::Sleep;
 pub enum UiCommand {
     /// Cycle to the next candidate lyrics result (`'r'` key in TUI).
     NextCandidate,
+    /// Show the version with this fingerprint.
+    Show(u64),
 }
 
 /// Delay before the first retry when providers are unreachable.
@@ -163,6 +165,8 @@ struct LoopState {
     shown_fingerprints: HashSet<u64>,
     /// Fingerprint currently displayed
     current_fingerprint: Option<u64>,
+    /// The user chose this version: later upgrades must not replace it
+    picked: bool,
 }
 
 impl LoopState {
@@ -176,7 +180,24 @@ impl LoopState {
             candidates: Vec::new(),
             shown_fingerprints: HashSet::new(),
             current_fingerprint: None,
+            picked: false,
         }
+    }
+
+    /// Publishes the candidate list to the state shown to the UI.
+    fn sync_sources(&mut self) {
+        let list = self
+            .candidates
+            .iter()
+            .map(|c| crate::state::Source {
+                fingerprint: c.fingerprint,
+                provider: c.lyrics.provider_name.clone(),
+                synced: c.lyrics.synced,
+                word_synced: c.lyrics.has_word_sync(),
+            })
+            .collect();
+        self.state_bundle.sources = std::sync::Arc::new(list);
+        self.state_bundle.source = self.current_fingerprint;
     }
 
     /// Aborts any running background lyrics fetch task.
@@ -468,6 +489,12 @@ async fn run_event_loop(mut loop_state: LoopState, mut channels: LoopChannels, c
                     Some(UiCommand::NextCandidate) => {
                         handle_next_candidate(&mut loop_state, &channels.update_tx, &config).await;
                     }
+                    Some(UiCommand::Show(fingerprint)) => {
+                        let idx = loop_state.candidates.iter().position(|c| c.fingerprint == fingerprint);
+                        if let Some(idx) = idx {
+                            show_candidate(&mut loop_state, idx, &channels.update_tx, &config).await;
+                        }
+                    }
                     None => {
                         channels.ui_cmd_rx = None;
                     }
@@ -521,6 +548,8 @@ fn apply_retry_directive(
             loop_state.candidates.clear();
             loop_state.shown_fingerprints.clear();
             loop_state.current_fingerprint = None;
+            loop_state.picked = false;
+            loop_state.sync_sources();
             if loop_state.pending_retry.take().is_some() {
                 tracing::debug!("Cancelled scheduled lyrics retry");
             }
@@ -532,6 +561,8 @@ fn apply_retry_directive(
             loop_state.candidates.clear();
             loop_state.shown_fingerprints.clear();
             loop_state.current_fingerprint = None;
+            loop_state.picked = false;
+            loop_state.sync_sources();
             let handle = spawn_fetch(
                 loop_state.current_epoch,
                 *meta,
@@ -578,6 +609,7 @@ fn apply_lyrics_to_bundle(
     loop_state
         .state_bundle
         .update_lyrics(prepared.lines, meta, None, Some(provider.clone()));
+    loop_state.sync_sources();
     provider
 }
 
@@ -613,7 +645,17 @@ async fn handle_next_candidate(
     let Some(idx) = next_idx else {
         return;
     };
+    show_candidate(loop_state, idx, update_tx, config).await;
+}
 
+/// Displays the candidate at `idx` because the user asked for it.
+async fn show_candidate(
+    loop_state: &mut LoopState,
+    idx: usize,
+    update_tx: &mpsc::Sender<Update>,
+    config: &LoopConfig,
+) {
+    loop_state.picked = true;
     let cand_lyrics = loop_state.candidates[idx].lyrics.clone();
     let ps = &loop_state.state_bundle.player_state;
     let meta = TrackMetadata {
@@ -710,6 +752,11 @@ async fn handle_fetch_outcome(
             if !candidates.is_empty() {
                 loop_state.candidates = candidates;
             }
+            if loop_state.picked {
+                loop_state.sync_sources();
+                send_update(&mut loop_state.state_bundle, update_tx, true).await;
+                return;
+            }
             let provider = apply_lyrics_to_bundle(loop_state, *lyrics, &meta, config);
             let current_pos = loop_state.state_bundle.player_state.estimate_position();
             loop_state.state_bundle.update_index(current_pos);
@@ -732,6 +779,8 @@ async fn handle_fetch_outcome(
             if !candidates.is_empty() {
                 loop_state.candidates = candidates;
             }
+            loop_state.sync_sources();
+            send_update(&mut loop_state.state_bundle, update_tx, true).await;
         }
         FetchOutcome::Exhausted { meta, err, .. } => {
             let current = &loop_state.state_bundle.player_state;
@@ -1147,5 +1196,22 @@ mod tests {
         handle_next_candidate(&mut loop_state, &update_tx, &config).await;
         let u3 = update_rx.try_recv().expect("Wrap back to first candidate");
         assert_eq!(u3.lines[0].text, "Cand 1");
+        assert_eq!(u3.sources.len(), 2);
+        assert_eq!(u3.source, Some(u3.sources[0].fingerprint));
+
+        // A late upgrade must not replace what the user picked.
+        let l3 = Lyrics::new(vec![crate::lyrics::LyricLine::new(1.0, "Cand 3")], "QQ", true);
+        let c3 = ScoredCandidate::from_lyrics(l3.clone(), 99);
+        let meta = TrackMetadata { title: "Song".into(), artist: "Artist".into(), ..Default::default() };
+        handle_fetch_outcome(
+            FetchOutcome::Upgraded { epoch: 1, meta, lyrics: Box::new(l3), candidates: vec![c3] },
+            &mut loop_state,
+            &update_tx,
+            &config,
+        )
+        .await;
+        let u4 = update_rx.try_recv().expect("Sources refreshed");
+        assert_eq!(u4.lines[0].text, "Cand 1");
+        assert_eq!(u4.sources[0].provider, "QQ");
     }
 }

@@ -25,6 +25,14 @@ dirs = "6"
 rusqlite = { version = "0.44", features = ["bundled"] }
 urlencoding = "2.1"
 unicode-width = "0.2"
+toml_edit = "0.25.22"
+toml = "1.2.3"
+serde = { version = "1.0.230", features = ["derive"] }
+smithay-client-toolkit = { version = "0.21.1", default-features = false }
+cosmic-text = "0.19"
+tiny-skia = "0.12"
+wayland-protocols = { version = "0.32", features = ["client", "staging"] }
+wayland-client = "0.31"
 
 [workspace]
 members = ["crates/lyricsmpris"]

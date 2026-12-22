@@ -1,8 +1,10 @@
 mod core;
 mod qobuz;
 mod tui;
+mod window;
 
 use clap::Parser;
+use std::io::IsTerminal;
 
 /// Letra, capa e controles para qualquer player do Linux.
 #[derive(Parser)]
@@ -14,6 +16,12 @@ struct Args {
     /// Listar as fontes abertas e sair
     #[arg(long)]
     fontes: bool,
+    /// Abrir a janela flutuante
+    #[arg(long, conflicts_with = "terminal")]
+    janela: bool,
+    /// Abrir no terminal (o padrão quando chamado de um)
+    #[arg(long)]
+    terminal: bool,
     /// Ponte que expõe o Qobuz do Wine ao Linux (usada pelo serviço)
     #[arg(long)]
     ponte_qobuz: bool,
@@ -46,5 +54,9 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         }
         None => None,
     };
-    tui::run(pinned).await
+    if args.janela || !(args.terminal || std::io::stdout().is_terminal()) {
+        window::run(pinned).await
+    } else {
+        tui::run(pinned).await
+    }
 }

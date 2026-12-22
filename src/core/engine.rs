@@ -29,9 +29,9 @@ impl Engine {
         Self { updates, commands, shutdown }
     }
 
-    /// Troca a letra por outra versão encontrada.
-    pub fn next_candidate(&self) {
-        let _ = self.commands.try_send(UiCommand::NextCandidate);
+    /// Mostra uma das versões listadas em `Update::sources`.
+    pub fn show(&self, fingerprint: u64) {
+        let _ = self.commands.try_send(UiCommand::Show(fingerprint));
     }
 }
 

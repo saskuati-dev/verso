@@ -1,0 +1,30 @@
+# Configuração do verso. Salve e a mudança vale na hora.
+# Também dá para mudar quase tudo por dentro do programa (tecla c ou botão ⚙).
+
+[janela]
+tela = ""               # nome do monitor, ex.: "DP-1"; vazio = o primeiro
+x = 0                   # distância da esquerda, em pixels
+y = 0                   # distância de baixo, em pixels
+largura = 340
+altura = 220
+sempre_visivel = true   # ficar sobre as outras janelas
+opacidade = 0.65        # 0 = transparente, 1 = sólido
+opacidade_mouse = 0.8   # com o mouse em cima
+desfoque = true         # fundo fosco, onde o sistema oferece
+cantos = 0              # raio dos cantos, em pixels
+
+[texto]
+fonte = ""              # ex.: "Noto Sans"; vazio = a do sistema
+tamanho = 13.0
+alinhamento = "centro"  # "centro" ou "esquerda"
+destaque = "capa"       # "capa" ou uma cor, ex.: "#9cc5a1"
+
+[letra]
+karaoke = true          # pintar palavra por palavra, quando houver tempos
+sem_tempo = false       # aceitar letra sem sincronia se não houver outra
+atraso = 0.0            # em segundos, para todas as músicas
+ordem = []              # fontes preferidas primeiro, ex.: ["lrclib", "qq"]
+desligadas = []         # fontes que não devem ser consultadas
+
+[audio]
+ignorar = []            # players a ignorar, ex.: ["firefox"]

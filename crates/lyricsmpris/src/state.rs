@@ -97,6 +97,19 @@ impl Provider {
 // Update Snapshot
 // ============================================================================
 
+/// One lyrics version available for the current track.
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
+pub struct Source {
+    /// Identifies this version in [`crate::pool::UiCommand::Show`]
+    pub fingerprint: u64,
+    /// Provider display name
+    pub provider: String,
+    /// Whether it has line timings
+    pub synced: bool,
+    /// Whether it has word timings
+    pub word_synced: bool,
+}
+
 /// Immutable state snapshot sent to observers.
 ///
 /// This struct provides a complete, consistent view of the current lyrics and playback state.
@@ -152,6 +165,12 @@ pub struct Update {
 
     /// Monotonic projection anchor for unified position tracking
     pub time_anchor: TimeAnchor,
+
+    /// Every lyrics version found for the track, best first
+    pub sources: Arc<Vec<Source>>,
+
+    /// Fingerprint of the version in `lines`
+    pub source: Option<u64>,
 }
 
 impl Update {
@@ -575,6 +594,12 @@ pub struct StateBundle {
     /// Timestamp when lyrics were last loaded (for filtering stale Seeked events)
     pub lyrics_loaded_at: Option<std::time::Instant>,
 
+    /// Every lyrics version found for the track, best first
+    pub sources: Arc<Vec<Source>>,
+
+    /// Fingerprint of the version being shown
+    pub source: Option<u64>,
+
     /// Version when the last update was sent to UI
     last_sent_version: u64,
 
@@ -789,6 +814,8 @@ impl StateBundle {
             album: self.player_state.album.clone(),
             provider: self.provider.clone(),
             time_anchor: anchor,
+            sources: Arc::clone(&self.sources),
+            source: self.source,
         }
     }
 

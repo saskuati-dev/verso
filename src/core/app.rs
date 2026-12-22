@@ -3,12 +3,14 @@
 use super::color::{self, Rgb};
 use super::cover;
 use super::engine::Engine;
-use super::offsets::Offsets;
+use super::menu::Menu;
 use super::players::{self, Player, Selector};
+use super::settings::{Item, Settings, Store};
+use super::songs::{Song, Songs};
 use image::RgbImage;
 use lyricsmpris::lyrics::LyricLine;
 use lyricsmpris::lyrics::types::active_line_index;
-use lyricsmpris::state::Update;
+use lyricsmpris::state::{Source, Update};
 use std::time::{Duration, Instant};
 use tokio::sync::mpsc;
 
@@ -16,6 +18,8 @@ use tokio::sync::mpsc;
 const SEARCH_LIMIT: Duration = Duration::from_secs(20);
 /// Por quanto tempo confiar no pulo pedido, até o player confirmar.
 const SEEK_TRUST: Duration = Duration::from_secs(4);
+/// Espera por mais mudanças antes de buscar a letra de novo.
+const RESTART_DELAY: Duration = Duration::from_millis(1500);
 
 pub enum Event {
     Players(Vec<Player>),
@@ -32,12 +36,17 @@ pub struct App {
     /// Muda sempre que a capa muda, para a interface saber quando redesenhar.
     pub cover_id: u64,
     pub accent: Rgb,
-    pub offset: f64,
+    pub settings: Store,
+    pub menu: Option<Menu>,
+    song: Song,
+    /// A fonte lembrada (ou escolhida agora) já foi aplicada a esta música.
+    source_done: bool,
+    restart: Option<Instant>,
     background: Rgb,
     config: lyricsmpris::Config,
     engine: Option<Engine>,
     engine_service: Option<String>,
-    offsets: Offsets,
+    songs: Songs,
     cover_url: String,
     track_since: Instant,
     seek: Option<(f64, Instant)>,
@@ -59,7 +68,8 @@ impl App {
                 }
             }
         });
-        let app = Self {
+        let (settings, problem) = Store::open();
+        let mut app = Self {
             players: vec![],
             selector: Selector::new(pinned),
             player: None,
@@ -67,18 +77,26 @@ impl App {
             cover: None,
             cover_id: 0,
             accent: color::DEFAULT,
-            offset: 0.0,
+            settings,
+            menu: None,
+            song: Song::default(),
+            source_done: false,
+            restart: None,
             background,
             config: super::engine::config()?,
             engine: None,
             engine_service: None,
-            offsets: Offsets::load(),
+            songs: Songs::load(),
             cover_url: String::new(),
             track_since: Instant::now(),
             seek: None,
             message: None,
             tx,
         };
+        app.recolor();
+        if let Some(p) = problem {
+            app.say(p);
+        }
         Ok((app, rx))
     }
 
@@ -100,25 +118,37 @@ impl App {
                 self.seek = None;
             }
         }
+        self.restore_source();
     }
 
     pub fn on_event(&mut self, e: Event) {
         match e {
             Event::Players(list) => self.on_players(list),
             Event::Cover(url, img) if url == self.cover_url => {
-                self.accent = img.as_ref().map_or(color::DEFAULT, |i| {
-                    let small = image::imageops::thumbnail(i, 64, 64);
-                    color::accent(&small, self.background)
-                });
                 self.cover = img;
                 self.cover_id += 1;
+                self.recolor();
             }
             Event::Cover(..) => {}
             Event::Error(m) => self.say(m),
         }
     }
 
-    fn on_players(&mut self, list: Vec<Player>) {
+    fn on_players(&mut self, mut list: Vec<Player>) {
+        let old = self.settings.now.clone();
+        match self.settings.reload() {
+            Ok(true) => self.settings_changed(&old),
+            Ok(false) => {}
+            Err(e) => self.say(e),
+        }
+        if self.restart.is_some_and(|t| t.elapsed() > RESTART_DELAY) {
+            self.restart = None;
+            self.engine_service = None;
+        }
+        list.retain(|p| {
+            let name = format!("{} {}", p.service, p.identity).to_lowercase();
+            !self.settings.now.audio.ignorar.iter().any(|i| !i.is_empty() && name.contains(&i.to_lowercase()))
+        });
         self.players = list;
         let service = self.selector.pick(&self.players);
         let new = service.and_then(|s| self.players.iter().find(|p| p.service == s).cloned());
@@ -126,13 +156,16 @@ impl App {
         if changed {
             self.track_since = Instant::now();
             self.seek = None;
-            self.offset = new.as_ref().map_or(0.0, |p| self.offsets.get(&p.artist, &p.title));
+            self.song = new.as_ref().map(|p| self.songs.get(&p.artist, &p.title)).unwrap_or_default();
+            self.source_done = false;
         }
         let service = new.as_ref().map(|p| p.service.clone());
         if service != self.engine_service {
             self.lyrics = Update::default();
-            self.engine = service.as_ref().map(|s| Engine::start(s, self.config.clone()));
+            self.engine = service.as_ref().map(|s| Engine::start(s, self.engine_config()));
             self.engine_service = service;
+            self.track_since = Instant::now();
+            self.source_done = false;
         }
         let url = new.as_ref().map(|p| p.art_url.clone()).unwrap_or_default();
         if url != self.cover_url {
@@ -179,7 +212,7 @@ impl App {
 
     /// Momento da letra, já com o atraso ajustado.
     pub fn lyric_time(&self) -> f64 {
-        self.position() - self.offset
+        self.position() - self.delay()
     }
 
     pub fn active_line(&self) -> Option<usize> {
@@ -192,6 +225,10 @@ impl App {
 
     pub fn say(&mut self, m: impl Into<String>) {
         self.message = Some((m.into(), Instant::now()));
+    }
+
+    pub fn hush(&mut self) {
+        self.message = None;
     }
 
     pub fn message(&self) -> Option<&str> {
@@ -231,25 +268,145 @@ impl App {
 
     pub fn seek_to_line(&mut self, i: usize) {
         if let Some(t) = self.lines().get(i).map(|l| l.time) {
-            self.seek_to(t + self.offset);
+            self.seek_to(t + self.delay());
         }
+    }
+
+    /// Atraso total da letra: o padrão mais o desta música.
+    fn delay(&self) -> f64 {
+        self.settings.now.letra.atraso + self.song.atraso
+    }
+
+    fn save_song(&mut self) -> Result<(), String> {
+        let Some(p) = &self.player else { return Ok(()) };
+        self.songs.set(&p.artist, &p.title, self.song.clone()).map_err(|e| format!("Não consegui salvar: {e}"))
     }
 
     pub fn change_offset(&mut self, by: f64) {
-        let Some(p) = &self.player else { return };
-        self.offset = ((self.offset + by) * 10.0).round() / 10.0;
-        let saved = self.offsets.set(&p.artist, &p.title, self.offset);
-        self.say(match saved {
-            Ok(()) => format!("Atraso da letra: {:+.1} s", self.offset),
-            Err(e) => format!("Não consegui salvar o atraso: {e}"),
-        });
+        self.song.atraso = ((self.song.atraso + by) * 10.0).round() / 10.0;
+        let r = self.save_song();
+        self.say(r.err().unwrap_or(format!("Atraso da letra: {:+.1} s", self.song.atraso)));
     }
 
-    pub fn next_candidate(&mut self) {
+    /// Versões da letra encontradas para a música na tela, da melhor para a pior.
+    pub fn sources(&self) -> &[Source] {
+        if self.lines().is_empty() { &[] } else { &self.lyrics.sources }
+    }
+
+    pub fn source_index(&self) -> Option<usize> {
+        self.sources().iter().position(|s| Some(s.fingerprint) == self.lyrics.source)
+    }
+
+    /// Mostra uma versão e lembra dela para esta música.
+    pub fn show_source(&mut self, fingerprint: u64) {
+        let Some(at) = self.sources().iter().position(|s| s.fingerprint == fingerprint) else { return };
+        let name = self.sources()[at].provider.clone();
+        let total = self.sources().len();
         if let Some(e) = &self.engine {
-            e.next_candidate();
-            self.say("Procurando outra versão da letra");
+            e.show(fingerprint);
         }
+        self.source_done = true;
+        self.song.fonte = Some(name.clone());
+        self.song.versao = Some(fingerprint);
+        let r = self.save_song();
+        match r {
+            Err(e) => self.say(e),
+            // Com o menu aberto a própria lista mostra a escolha.
+            Ok(()) if self.menu.is_none() => self.say(format!("Letra: {name} (versão {} de {total})", at + 1)),
+            Ok(()) => {}
+        }
+    }
+
+    /// Uma versão por fonte (a melhor de cada), e a posição da fonte atual.
+    fn distinct_sources(&self) -> (Vec<&Source>, usize) {
+        let mut seen = std::collections::HashSet::new();
+        let one: Vec<_> = self.sources().iter().filter(|s| seen.insert(s.provider.as_str())).collect();
+        let now = self.source_index().map(|i| self.sources()[i].provider.as_str());
+        let at = one.iter().position(|s| Some(s.provider.as_str()) == now).unwrap_or(0);
+        (one, at)
+    }
+
+    /// Nome da fonte da letra na tela, sua posição e o total de fontes.
+    pub fn source_tag(&self) -> Option<(&str, usize, usize)> {
+        let (one, at) = self.distinct_sources();
+        Some((one.get(at)?.provider.as_str(), at + 1, one.len()))
+    }
+
+    /// Passa para a próxima fonte diferente da atual.
+    pub fn next_source(&mut self, dir: isize) {
+        let (one, at) = self.distinct_sources();
+        let n = one.len() as isize;
+        if n < 2 {
+            self.say(if n == 1 { "Só uma fonte tem esta letra" } else { "Nenhuma letra encontrada ainda" });
+            return;
+        }
+        let next = one[(at as isize + dir).rem_euclid(n) as usize].fingerprint;
+        self.show_source(next);
+    }
+
+    /// Volta à versão que o usuário escolheu da outra vez, assim que ela aparecer.
+    /// Enquanto a versão exata não vem, serve outra da mesma fonte.
+    fn restore_source(&mut self) {
+        if self.source_done {
+            return;
+        }
+        let Some(want) = &self.song.fonte else { return };
+        let sources = self.sources();
+        let exact = sources.iter().find(|s| Some(s.fingerprint) == self.song.versao);
+        let same = self.source_index().is_some_and(|i| sources[i].provider == *want);
+        let pick = exact.or_else(|| sources.iter().find(|s| s.provider == *want && !same)).map(|s| s.fingerprint);
+        let exact = exact.is_some();
+        if let Some(f) = pick
+            && Some(f) != self.lyrics.source
+            && let Some(e) = &self.engine
+        {
+            e.show(f);
+        }
+        self.source_done = exact;
+    }
+
+    fn engine_config(&self) -> lyricsmpris::Config {
+        let l = &self.settings.now.letra;
+        let mut c = self.config.clone();
+        c.no_karaoke = !l.karaoke;
+        c.allow_plain = l.sem_tempo;
+        c.settings.allow_plain = l.sem_tempo;
+        c.providers = self.settings.now.providers();
+        c
+    }
+
+    pub fn change_setting(&mut self, i: Item, dir: i32) {
+        let old = self.settings.now.clone();
+        if let Err(e) = self.settings.change(i, dir) {
+            self.say(e);
+        }
+        self.settings_changed(&old);
+    }
+
+    fn settings_changed(&mut self, old: &Settings) {
+        let now = &self.settings.now;
+        let (a, b) = (&old.letra, &now.letra);
+        if (a.karaoke, a.sem_tempo) != (b.karaoke, b.sem_tempo) || old.providers() != now.providers() {
+            self.restart = Some(Instant::now());
+        }
+        self.recolor();
+    }
+
+    /// Fundo mais claro sobre o qual a cor de destaque precisa ser legível.
+    pub fn set_background(&mut self, c: Rgb) {
+        if c != self.background {
+            self.background = c;
+            self.recolor();
+        }
+    }
+
+    fn recolor(&mut self) {
+        let base = match color::parse(&self.settings.now.texto.destaque) {
+            Some(c) => Some(RgbImage::from_pixel(1, 1, image::Rgb(c))),
+            None => self.cover.as_ref().map(|i| image::imageops::thumbnail(i, 64, 64)),
+        };
+        let base = base.unwrap_or_else(|| RgbImage::from_pixel(1, 1, image::Rgb([128; 3])));
+        self.accent = color::accent(&base, self.background);
     }
 
     pub fn cycle_source(&mut self) {

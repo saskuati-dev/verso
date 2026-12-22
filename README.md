@@ -1,13 +1,14 @@
 # verso
 
-Letra sincronizada, capa e controles no terminal, para **qualquer player do
-Linux** que use MPRIS: Spotify, VLC, mpv, Firefox, Chrome... e o Qobuz rodando
+Letra sincronizada, capa e controles numa **janela flutuante** ou no terminal,
+para **qualquer player do Linux** que use MPRIS: Spotify, VLC, mpv, Firefox, Chrome... e o Qobuz rodando
 no Wine.
 
-*Synced lyrics, cover art and controls in your terminal for any MPRIS media
-player on Linux. Interface in Brazilian Portuguese. Written in Rust.*
+*Synced lyrics, cover art and controls in an always-on-top overlay or in your
+terminal, for any MPRIS media player on Linux. Interface in Brazilian Portuguese. Written in Rust.*
 
 - Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
+- Letra fora de sincronia? Um clique troca a fonte; a escolha fica salva por música.
 - Clique num verso para pular até ele (se o player permitir).
 - Karaokê palavra por palavra, quando a letra tem esses tempos.
 - Cor de destaque tirada da capa, sempre com contraste verificado.
@@ -31,9 +32,28 @@ Do código-fonte:
 
 ## Usar
 
-    verso                  segue a fonte que estiver tocando
+    verso --janela         janela flutuante, sobre as outras
+    verso                  no terminal
     verso --fontes         lista as fontes abertas
     verso --fonte firefox  segue só uma fonte
+
+### Janela
+
+Precisa de Wayland com layer-shell: KDE Plasma, Sway, Hyprland, niri, COSMIC...
+No GNOME e no X11, use o terminal.
+
+| Mouse | Ação |
+|---|---|
+| arrastar | move, inclusive para outro monitor |
+| bordas e cantos | redimensiona; nos cantos a letra cresce junto |
+| arrastar com o botão direito | redimensiona pelo canto mais próximo |
+| botão do meio | joga para o outro monitor |
+| ⇄ | próxima fonte da letra (botão direito: lista) |
+| clique num verso ou na linha do topo | vai para aquele ponto |
+| roda | rola a letra |
+| botão direito | ajustes |
+
+### Terminal
 
 | Tecla / mouse | Ação |
 |---|---|
@@ -44,11 +64,20 @@ Do código-fonte:
 | roda, ↑ ↓ | rola a letra (volta sozinha em 4 s) |
 | `+` `-` | atraso da letra |
 | Tab | troca ou fixa a fonte |
-| `r` | outra versão da letra |
+| `r` / `R` | próxima fonte da letra / anterior |
+| `l` | lista das versões da letra |
+| `c` | ajustes |
 | `?` / `q` | ajuda / sair |
 
 A capa aparece como imagem no kitty, Ghostty e WezTerm, e em blocos coloridos
 nos outros terminais.
+
+## Configurar
+
+Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
+`~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
+opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
+letra e players a ignorar.
 
 ## Qobuz no Wine
 
@@ -63,8 +92,9 @@ uma atualização que mude o visual pode quebrar essa parte.
 ## Privacidade
 
 Para achar a letra, título, artista, álbum e duração da música são enviados a
-serviços de letras na internet. Para escolher quais, crie
-`~/.config/lyricsmpris/config.toml` (veja `crates/lyricsmpris/README.md`).
+serviços de letras na internet. Para desligar algum, use os
+ajustes. Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
+(veja `crates/lyricsmpris/README.md`).
 
 ## Créditos
 

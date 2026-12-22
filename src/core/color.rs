@@ -6,6 +6,13 @@ pub type Rgb = [u8; 3];
 pub const DEFAULT: Rgb = [156, 197, 161];
 const MIN_CONTRAST: f64 = 4.5;
 
+/// `#rrggbb`
+pub fn parse(s: &str) -> Option<Rgb> {
+    let h = s.strip_prefix('#').filter(|h| h.len() == 6 && h.is_ascii())?;
+    let b = |i: usize| u8::from_str_radix(&h[i..i + 2], 16).ok();
+    Some([b(0)?, b(2)?, b(4)?])
+}
+
 fn luminance(c: Rgb) -> f64 {
     let f = |v: u8| {
         let v = f64::from(v) / 255.0;

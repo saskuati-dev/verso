@@ -5,6 +5,7 @@ mod view;
 mod wrap;
 
 use crate::core::app::App;
+use crate::core::menu::Kind;
 use crossterm::event::{
     DisableMouseCapture, EnableMouseCapture, Event as Input, EventStream, KeyCode, KeyEventKind, KeyModifiers,
     MouseButton, MouseEventKind,
@@ -73,6 +74,22 @@ impl Ui {
     /// Devolve `true` para sair.
     fn input(&mut self, app: &mut App, e: Input) -> bool {
         match e {
+            Input::Key(k) if k.kind != KeyEventKind::Release && app.menu.is_some() => {
+                let row = app.menu.map_or(0, |m| m.selected);
+                match k.code {
+                    KeyCode::Esc | KeyCode::Char('q') => app.menu = None,
+                    KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => return true,
+                    KeyCode::Char('c') => app.toggle_menu(Kind::Settings),
+                    KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
+                    KeyCode::Up => app.menu_move(-1),
+                    KeyCode::Down => app.menu_move(1),
+                    KeyCode::PageUp => app.menu_move(-8),
+                    KeyCode::PageDown => app.menu_move(8),
+                    KeyCode::Left => app.menu_act(row, -1),
+                    KeyCode::Right | KeyCode::Enter | KeyCode::Char(' ') => app.menu_act(row, 1),
+                    _ => {}
+                }
+            }
             Input::Key(k) if k.kind != KeyEventKind::Release => match k.code {
                 KeyCode::Char('q') | KeyCode::Esc => return true,
                 KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => return true,
@@ -85,11 +102,14 @@ impl Ui {
                 KeyCode::Down => self.roll(1),
                 KeyCode::Char('+' | '=') => app.change_offset(0.5),
                 KeyCode::Char('-') => app.change_offset(-0.5),
-                KeyCode::Char('r') => app.next_candidate(),
+                KeyCode::Char('r') => app.next_source(1),
+                KeyCode::Char('R') => app.next_source(-1),
+                KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
+                KeyCode::Char('c') => app.toggle_menu(Kind::Settings),
                 KeyCode::Tab => app.cycle_source(),
-                KeyCode::Char('?' | 'h') => {
-                    app.say("espaço pausa · n/p · ←→ 5 s · +/- atraso · tab fonte · r outra letra · q sai")
-                }
+                KeyCode::Char('?' | 'h') => app.say(
+                    "r troca a letra · l fontes · c ajustes · +/- atraso · espaço pausa · n/p · tab player · q sai",
+                ),
                 _ => {}
             },
             Input::Mouse(m) => {
@@ -100,6 +120,8 @@ impl Ui {
                     _ => {}
                 }
                 match m.kind {
+                    MouseEventKind::ScrollUp if app.menu.is_some() => app.menu_move(-1),
+                    MouseEventKind::ScrollDown if app.menu.is_some() => app.menu_move(1),
                     MouseEventKind::ScrollUp => self.roll(-1),
                     MouseEventKind::ScrollDown => self.roll(1),
                     MouseEventKind::Down(MouseButton::Left) => match self.layout.hit(m.column, m.row) {
@@ -114,7 +136,15 @@ impl Ui {
                             app.seek_to_line(i);
                             self.scroll = 0;
                         }
+                        Some((_, Hit::Source)) => app.next_source(1),
+                        Some((_, Hit::Settings)) => app.toggle_menu(Kind::Settings),
+                        Some((_, Hit::Row(i))) => app.menu_act(i, 1),
                         None => {}
+                    },
+                    MouseEventKind::Down(MouseButton::Right) => match self.layout.hit(m.column, m.row) {
+                        Some((_, Hit::Source)) => app.toggle_menu(Kind::Sources),
+                        Some((_, Hit::Row(i))) => app.menu_act(i, -1),
+                        _ => {}
                     },
                     _ => {}
                 }

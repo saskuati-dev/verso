@@ -19,6 +19,9 @@ pub enum Hit {
     Next,
     Progress,
     Line(usize),
+    Source,
+    Settings,
+    Row(usize),
 }
 
 #[derive(Default)]
@@ -87,7 +90,7 @@ fn word(w: &WordTiming, t: f64, sung: Style, next: Style) -> Token {
     Token { parts, space: w.ends_with_space || w.text.ends_with(' ') }
 }
 
-fn tokens(l: &LyricLine, active: bool, t: f64, accent: Color) -> Vec<Token> {
+fn tokens(l: &LyricLine, active: bool, karaoke: bool, t: f64, accent: Color) -> Vec<Token> {
     let mut base = Style::new().fg(if active { accent } else { DIM });
     if l.is_bg {
         base = base.add_modifier(Modifier::ITALIC);
@@ -97,7 +100,7 @@ fn tokens(l: &LyricLine, active: bool, t: f64, accent: Color) -> Vec<Token> {
     }
     let sung = base.add_modifier(Modifier::BOLD);
     match &l.words {
-        Some(ws) if !ws.is_empty() => ws.iter().map(|w| word(w, t, sung, sung.fg(TEXT))).collect(),
+        Some(ws) if karaoke && !ws.is_empty() => ws.iter().map(|w| word(w, t, sung, sung.fg(TEXT))).collect(),
         _ => plain(&l.text, sung),
     }
 }
@@ -176,7 +179,23 @@ pub fn draw(f: &mut Frame, app: &App, o: &Options) -> Layout {
     }
     let w = usize::from(d.width);
     if d.height > 1 {
-        f.render_widget(Span::styled(fit(&p.artist, w, o.marquee), Style::new().fg(accent)), row(d, 1));
+        // À direita: fonte da letra (clique troca) e ajustes.
+        let mut room = w;
+        if w >= 24 {
+            let gear = Rect { x: d.right() - 2, width: 2, ..row(d, 1) };
+            f.render_widget(Span::styled(" ⚙", Style::new().fg(DIM)), gear);
+            out.hits.push((gear, Hit::Settings));
+            room -= 3;
+            if let Some((name, i, n)) = app.source_tag() {
+                let tag = fit(&format!("⇄ {name} {i}/{n}"), w / 2, 0);
+                let tw = tag.width() as u16;
+                let r = Rect { x: gear.x - 1 - tw, width: tw, ..gear };
+                f.render_widget(Span::styled(tag, Style::new().fg(DIM)), r);
+                out.hits.push((r, Hit::Source));
+                room -= usize::from(tw) + 1;
+            }
+        }
+        f.render_widget(Span::styled(fit(&p.artist, room, o.marquee), Style::new().fg(accent)), row(d, 1));
     }
     if d.height > 2 {
         let info = match (p.album.is_empty(), app.length()) {
@@ -203,7 +222,16 @@ pub fn draw(f: &mut Frame, app: &App, o: &Options) -> Layout {
     let top = 1 + head + gap;
     if area.height > top {
         let l = Rect { y: area.y + top, height: area.height - top, ..area };
-        lyrics(f, app, o, l, accent, &mut out);
+        if app.menu.is_some() {
+            menu(f, app, l, accent, &mut out);
+        } else {
+            lyrics(f, app, o, l, accent, &mut out);
+        }
+    } else if app.menu.is_some() {
+        // Sem espaço para a letra: o menu ocupa tudo.
+        f.render_widget(ratatui::widgets::Clear, area);
+        out = Layout::default();
+        menu(f, app, area, accent, &mut out);
     }
     if let Some(m) = app.message() {
         let r = row(area, area.height - 1);
@@ -212,6 +240,37 @@ pub fn draw(f: &mut Frame, app: &App, o: &Options) -> Layout {
         out.hits.retain(|(h, _)| h.y != r.y);
     }
     out
+}
+
+fn menu(f: &mut Frame, app: &App, area: Rect, accent: Color, out: &mut Layout) {
+    let rows = app.menu_rows();
+    let selected = app.menu.map_or(0, |m| m.selected);
+    let body = if area.height > 2 {
+        f.render_widget(Line::styled(app.menu_title(), Style::new().fg(accent).bold()).centered(), row(area, 0));
+        Rect { y: area.y + 1, height: area.height - 1, ..area }
+    } else {
+        area
+    };
+    if rows.is_empty() {
+        f.render_widget(Line::styled("Nenhuma letra encontrada ainda", Style::new().fg(DIM)).centered(), row(body, 0));
+        return;
+    }
+    let height = usize::from(body.height);
+    let first = selected.saturating_sub(height / 2).min(rows.len().saturating_sub(height));
+    for (y, (i, r)) in rows.iter().enumerate().skip(first).take(height).enumerate() {
+        let line = row(body, y as u16);
+        let w = usize::from(line.width).saturating_sub(2);
+        let value = fit(&r.value, w / 2, 0);
+        let label = format!("{}{}", if r.current { "● " } else { "" }, r.label);
+        let label = fit(&label, w.saturating_sub(value.width() + 1), 0);
+        let text = format!(" {label}{}{value} ", " ".repeat(w.saturating_sub(label.width() + value.width())));
+        let mut style = Style::new().fg(if r.current { accent } else { TEXT });
+        if i == selected {
+            style = style.bg(Color::Rgb(60, 60, 60)).bold();
+        }
+        f.render_widget(Line::styled(text, style), line);
+        out.hits.push((line, Hit::Row(i)));
+    }
 }
 
 fn lyrics(f: &mut Frame, app: &App, o: &Options, area: Rect, accent: Color, out: &mut Layout) {
@@ -231,7 +290,7 @@ fn lyrics(f: &mut Frame, app: &App, o: &Options, area: Rect, accent: Color, out:
     let center = (active.map_or(0, |i| i as isize) + o.scroll).clamp(0, last) as usize;
     let height = usize::from(area.height);
     let width = usize::from(area.width.saturating_sub(2));
-    let shape = |i: usize| wrap(tokens(&lines[i], active == Some(i), t, accent), width);
+    let shape = |i: usize| wrap(tokens(&lines[i], active == Some(i), app.settings.now.letra.karaoke, t, accent), width);
 
     // O verso central no meio; os outros preenchem para cima e para baixo.
     let mid = shape(center);

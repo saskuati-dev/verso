@@ -4,5 +4,7 @@ pub mod app;
 pub mod color;
 pub mod cover;
 pub mod engine;
-pub mod offsets;
+pub mod menu;
 pub mod players;
+pub mod settings;
+pub mod songs;
