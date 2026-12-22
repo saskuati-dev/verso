@@ -28,3 +28,6 @@ desligadas = []         # fontes que não devem ser consultadas
 
 [audio]
 ignorar = []            # players a ignorar, ex.: ["firefox"]
+
+[programa]
+atualizar = "sozinho"   # "sozinho", "avisar" ou "nunca"; consulta o GitHub uma vez por dia

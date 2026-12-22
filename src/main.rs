@@ -23,6 +23,9 @@ struct Args {
     /// Abrir no terminal (o padrão quando chamado de um)
     #[arg(long)]
     terminal: bool,
+    /// Procurar e instalar a versão mais nova
+    #[arg(long)]
+    atualizar: bool,
     /// Ponte que expõe o Qobuz do Wine ao Linux (usada pelo serviço)
     #[cfg(unix)]
     #[arg(long)]
@@ -40,6 +43,12 @@ fn drop_own_console() -> bool {
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args = Args::parse();
+    if args.atualizar {
+        println!("{}", core::update::check(true).await?.text());
+        return Ok(());
+    }
+    #[cfg(windows)]
+    core::update::clean();
     #[cfg(windows)]
     {
         let clicked = std::env::args_os().len() == 1 && (!std::io::stdout().is_terminal() || drop_own_console());

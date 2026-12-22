@@ -5,8 +5,9 @@ use super::cover;
 use super::engine::Engine;
 use super::menu::Menu;
 use super::players::{self, Player, Selector};
-use super::settings::{Item, Settings, Store};
+use super::settings::{Atualizar, Item, Settings, Store};
 use super::songs::{Song, Songs};
+use super::update;
 use image::RgbImage;
 use lyricsmpris::lyrics::LyricLine;
 use lyricsmpris::lyrics::types::active_line_index;
@@ -18,6 +19,10 @@ use tokio::sync::mpsc;
 const SEARCH_LIMIT: Duration = Duration::from_secs(20);
 /// Por quanto tempo confiar no pulo pedido, até o player confirmar.
 const SEEK_TRUST: Duration = Duration::from_secs(4);
+/// Quanto o aviso de atualização fica a mais que os outros.
+const UPDATE_NOTICE: Duration = Duration::from_secs(12);
+const UPDATE_FIRST: Duration = Duration::from_secs(8);
+const UPDATE_EVERY: Duration = Duration::from_secs(24 * 3600);
 /// Espera por mais mudanças antes de buscar a letra de novo.
 const RESTART_DELAY: Duration = Duration::from_millis(1500);
 
@@ -25,6 +30,8 @@ pub enum Event {
     Players(Vec<Player>),
     Cover(String, Option<RgbImage>),
     Error(String),
+    /// Resultado da busca por atualização.
+    Update(String),
 }
 
 pub struct App {
@@ -42,6 +49,7 @@ pub struct App {
     /// A fonte lembrada (ou escolhida agora) já foi aplicada a esta música.
     source_done: bool,
     restart: Option<Instant>,
+    next_update: Instant,
     background: Rgb,
     config: lyricsmpris::Config,
     engine: Option<Engine>,
@@ -82,6 +90,7 @@ impl App {
             song: Song::default(),
             source_done: false,
             restart: None,
+            next_update: Instant::now() + UPDATE_FIRST,
             background,
             config: super::engine::config()?,
             engine: None,
@@ -131,6 +140,7 @@ impl App {
             }
             Event::Cover(..) => {}
             Event::Error(m) => self.say(m),
+            Event::Update(m) => self.message = Some((m, Instant::now() + UPDATE_NOTICE)),
         }
     }
 
@@ -145,6 +155,7 @@ impl App {
             self.restart = None;
             self.engine_service = None;
         }
+        self.look_for_update();
         list.retain(|p| {
             let name = format!("{} {}", p.service, p.identity).to_lowercase();
             !self.settings.now.audio.ignorar.iter().any(|i| !i.is_empty() && name.contains(&i.to_lowercase()))
@@ -182,6 +193,23 @@ impl App {
         {
             self.seek = None;
         }
+    }
+
+    fn look_for_update(&mut self) {
+        let mode = self.settings.now.programa.atualizar;
+        if mode == Atualizar::Nunca || Instant::now() < self.next_update {
+            return;
+        }
+        self.next_update = Instant::now() + UPDATE_EVERY;
+        let tx = self.tx.clone();
+        tokio::spawn(async move {
+            // Falha de rede não interessa a quem não pediu: tenta amanhã.
+            if let Ok(found) = update::check(mode == Atualizar::Sozinho).await
+                && found != update::Outcome::Latest
+            {
+                let _ = tx.send(Event::Update(found.text())).await;
+            }
+        });
     }
 
     pub fn playing(&self) -> bool {

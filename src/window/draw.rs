@@ -345,7 +345,8 @@ impl Scene<'_> {
         if app.player.is_none() && app.menu.is_none() {
             self.center("Nada tocando", size, all, DIM);
             let b = Area::new(all.w - PAD - size * 1.5, PAD, size * 1.5, size * 1.4);
-            return self.button(v, b, Hit::Settings, Icon::Sliders);
+            self.button(v, b, Hit::Settings, Icon::Sliders);
+            return self.notice(app, all, small);
         }
 
         // Linha do tempo no topo.
@@ -374,9 +375,12 @@ impl Scene<'_> {
         } else if body.h > size {
             self.lyrics(app, v, body, size, dt);
         }
+        self.notice(app, all, small);
+    }
+
+    fn notice(&mut self, app: &App, all: Area, small: f32) {
         if let Some(m) = app.message() {
-            let m = m.to_string();
-            self.toast(&m, all, small);
+            self.toast(m, all, small);
         }
     }
 

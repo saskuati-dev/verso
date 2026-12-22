@@ -59,11 +59,34 @@ pub struct Audio {
 
 #[derive(Debug, Clone, Default, PartialEq, Deserialize)]
 #[serde(default)]
+pub struct Programa {
+    pub atualizar: Atualizar,
+}
+
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "lowercase")]
+pub enum Atualizar {
+    #[default]
+    Sozinho,
+    Avisar,
+    Nunca,
+}
+
+/// (valor, no arquivo, na tela)
+const ATUALIZAR: &[(Atualizar, &str, &str)] = &[
+    (Atualizar::Sozinho, "sozinho", "sozinho"),
+    (Atualizar::Avisar, "avisar", "só avisar"),
+    (Atualizar::Nunca, "nunca", "nunca"),
+];
+
+#[derive(Debug, Clone, Default, PartialEq, Deserialize)]
+#[serde(default)]
 pub struct Settings {
     pub janela: Janela,
     pub texto: Texto,
     pub letra: Letra,
     pub audio: Audio,
+    pub programa: Programa,
 }
 
 impl Default for Janela {
@@ -110,6 +133,7 @@ pub enum Item {
     Karaoke,
     SemTempo,
     Atraso,
+    Atualizar,
     Provider(&'static str),
 }
 
@@ -147,6 +171,7 @@ impl Item {
             Karaoke,
             SemTempo,
             Atraso,
+            Atualizar,
         ];
         v.extend(SUPPORTED_PROVIDERS.iter().map(|p| Provider(p)));
         v
@@ -165,6 +190,7 @@ impl Item {
             Self::Karaoke => "Karaokê por palavra".into(),
             Self::SemTempo => "Aceitar letra sem tempo".into(),
             Self::Atraso => "Atraso padrão da letra".into(),
+            Self::Atualizar => "Atualizar o verso".into(),
             Self::Provider(p) => format!("Buscar em {p}"),
         }
     }
@@ -190,6 +216,10 @@ impl Settings {
             Item::Karaoke => onoff(self.letra.karaoke),
             Item::SemTempo => onoff(self.letra.sem_tempo),
             Item::Atraso => format!("{:+.1} s", self.letra.atraso),
+            Item::Atualizar => {
+                let now = self.programa.atualizar;
+                ATUALIZAR.iter().find(|(v, ..)| *v == now).map_or("", |(.., t)| t).into()
+            }
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
         }
     }
@@ -238,6 +268,14 @@ impl Settings {
             Item::Atraso => {
                 l.atraso = round2(step(l.atraso, 0.1 * d, -30.0, 30.0));
                 ("letra", "atraso", l.atraso.into())
+            }
+            Item::Atualizar => {
+                let n = ATUALIZAR.len() as i32;
+                let now = &mut self.programa.atualizar;
+                let at = ATUALIZAR.iter().position(|(v, ..)| v == now).unwrap_or(0) as i32;
+                let (v, name, _) = ATUALIZAR[(at + dir).rem_euclid(n) as usize];
+                *now = v;
+                ("programa", "atualizar", name.into())
             }
             Item::Provider(p) => {
                 match l.desligadas.iter().position(|d| d == p) {
@@ -343,6 +381,10 @@ impl Store {
         let mut doc: toml_edit::DocumentMut =
             text.parse().map_err(|_| "config.toml tem um erro; corrija para poder salvar".to_string())?;
         for (table, key, v) in values {
+            // Arquivo de uma versão anterior pode não ter a seção.
+            if doc.get(table).is_none() {
+                doc.insert(table, toml_edit::table());
+            }
             let slot = &mut doc[table][key];
             let mut v = v.clone();
             if let Some(old) = slot.as_value() {

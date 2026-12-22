@@ -31,6 +31,14 @@ Baixe em [Releases](https://github.com/saskuati-dev/verso/releases):
 O `.exe` não tem assinatura paga, então o Windows pode avisar que não conhece o
 autor: *Mais informações → Executar assim mesmo*.
 
+### Atualizações
+
+O `.exe`, o AppImage e o binário solto se atualizam sozinhos: ao abrir e uma vez
+por dia, o verso consulta o GitHub, baixa a versão nova, confere e troca o
+arquivo; ela vale na próxima vez que abrir. Instalado por `.deb`, `.rpm` ou
+pacote do Arch, ele só avisa. Para mudar, use os ajustes (sozinho, só avisar ou
+nunca). `verso --atualizar` faz isso na hora.
+
 Do código-fonte:
 
     rustup target add x86_64-pc-windows-msvc   # para o ajudante do Qobuz
@@ -105,7 +113,8 @@ uma atualização que mude o visual pode quebrar essa parte.
 ## Privacidade
 
 Para achar a letra, título, artista, álbum e duração da música são enviados a
-serviços de letras na internet. Para desligar algum, use os
+serviços de letras na internet. A busca por atualizações consulta o GitHub e
+envia só a versão do programa. Para desligar algum, use os
 ajustes. Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
 (veja `crates/lyricsmpris/README.md`).
 

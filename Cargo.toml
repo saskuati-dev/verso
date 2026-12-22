@@ -28,6 +28,9 @@ toml = "1.2.3"
 serde = { version = "1.0.230", features = ["derive"] }
 cosmic-text = "0.19"
 tiny-skia = "0.12"
+tar = { version = "0.4.47", default-features = false }
+flate2 = "1.1.11"
+sha2 = "0.10"
 
 [target.'cfg(unix)'.dependencies]
 zbus = { version = "6", default-features = false, features = ["tokio", "service"] }

@@ -8,3 +8,4 @@ pub mod menu;
 pub mod players;
 pub mod settings;
 pub mod songs;
+pub mod update;
