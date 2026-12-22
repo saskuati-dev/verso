@@ -37,7 +37,8 @@ O `.exe`, o AppImage e o binário solto se atualizam sozinhos: ao abrir e uma ve
 por dia, o verso consulta o GitHub, baixa a versão nova, confere e troca o
 arquivo; ela vale na próxima vez que abrir. Instalado por `.deb`, `.rpm` ou
 pacote do Arch, ele só avisa. Para mudar, use os ajustes (sozinho, só avisar ou
-nunca). `verso --atualizar` faz isso na hora.
+nunca). Para procurar na hora: ajustes → *Procurar
+atualizações*, ou `verso --atualizar`.
 
 Do código-fonte:
 

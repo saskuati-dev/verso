@@ -57,7 +57,7 @@ impl Outcome {
             Self::Installed(v) => format!("Verso {v} instalado. Vale quando abrir de novo"),
             Self::Available(v) => match install() {
                 Install::System => format!("Verso {v} disponível em {REPO}releases"),
-                _ => format!("Verso {v} disponível. Instale com: verso --atualizar"),
+                _ => format!("Verso {v} disponível. Instale pelos ajustes"),
             },
         }
     }
@@ -98,6 +98,11 @@ fn install() -> Install {
     // Compilado aqui mesmo: não se troca.
     let built = p.components().any(|c| c.as_os_str() == "target") && !TESTING;
     if built || !p.parent().is_some_and(can_write) { Install::System } else { kind }
+}
+
+/// Este programa pode trocar a si mesmo?
+pub fn can_install() -> bool {
+    install() != Install::System
 }
 
 fn client() -> Result<reqwest::Client, String> {

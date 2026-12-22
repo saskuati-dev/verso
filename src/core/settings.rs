@@ -134,6 +134,8 @@ pub enum Item {
     SemTempo,
     Atraso,
     Atualizar,
+    /// Não é um valor: ao acionar, procura (ou instala) uma versão nova.
+    Procurar,
     Provider(&'static str),
 }
 
@@ -172,6 +174,7 @@ impl Item {
             SemTempo,
             Atraso,
             Atualizar,
+            Procurar,
         ];
         v.extend(SUPPORTED_PROVIDERS.iter().map(|p| Provider(p)));
         v
@@ -191,6 +194,7 @@ impl Item {
             Self::SemTempo => "Aceitar letra sem tempo".into(),
             Self::Atraso => "Atraso padrão da letra".into(),
             Self::Atualizar => "Atualizar o verso".into(),
+            Self::Procurar => "Procurar atualizações".into(),
             Self::Provider(p) => format!("Buscar em {p}"),
         }
     }
@@ -220,6 +224,7 @@ impl Settings {
                 let now = self.programa.atualizar;
                 ATUALIZAR.iter().find(|(v, ..)| *v == now).map_or("", |(.., t)| t).into()
             }
+            Item::Procurar => env!("CARGO_PKG_VERSION").into(),
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
         }
     }
@@ -277,6 +282,7 @@ impl Settings {
                 *now = v;
                 ("programa", "atualizar", name.into())
             }
+            Item::Procurar => unreachable!("é uma ação, não um valor"),
             Item::Provider(p) => {
                 match l.desligadas.iter().position(|d| d == p) {
                     Some(at) => drop(l.desligadas.remove(at)),

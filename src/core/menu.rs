@@ -19,6 +19,8 @@ pub struct Row {
     pub label: String,
     pub value: String,
     pub current: bool,
+    /// Faz algo em vez de mudar um valor.
+    pub action: bool,
 }
 
 impl App {
@@ -44,7 +46,13 @@ impl App {
         match self.menu.map(|m| m.kind) {
             Some(Kind::Settings) => Item::all()
                 .into_iter()
-                .map(|i| Row { label: i.label(), value: self.settings.now.value(i), current: false })
+                .map(|i| match i {
+                    Item::Procurar => {
+                        let (label, value) = self.update_row();
+                        Row { label, value, current: false, action: true }
+                    }
+                    _ => Row { label: i.label(), value: self.settings.now.value(i), current: false, action: false },
+                })
                 .collect(),
             Some(Kind::Sources) => self
                 .sources()
@@ -58,6 +66,7 @@ impl App {
                     }
                     .into(),
                     current: Some(s.fingerprint) == self.lyrics.source,
+                    action: false,
                 })
                 .collect(),
             None => vec![],
@@ -76,11 +85,11 @@ impl App {
         let Some(m) = &mut self.menu else { return };
         m.selected = row;
         match m.kind {
-            Kind::Settings => {
-                if let Some(i) = Item::all().get(row) {
-                    self.change_setting(*i, dir);
-                }
-            }
+            Kind::Settings => match Item::all().get(row) {
+                Some(Item::Procurar) => self.ask_update(),
+                Some(i) => self.change_setting(*i, dir),
+                None => {}
+            },
             Kind::Sources => {
                 if let Some(f) = self.sources().get(row).map(|s| s.fingerprint) {
                     self.show_source(f);

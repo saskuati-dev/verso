@@ -30,8 +30,8 @@ pub enum Event {
     Players(Vec<Player>),
     Cover(String, Option<RgbImage>),
     Error(String),
-    /// Resultado da busca por atualização.
-    Update(String),
+    /// Resultado da busca por atualização, e se foi o usuário que pediu.
+    Update(Result<update::Outcome, String>, bool),
 }
 
 pub struct App {
@@ -50,6 +50,9 @@ pub struct App {
     source_done: bool,
     restart: Option<Instant>,
     next_update: Instant,
+    updating: bool,
+    /// Versão nova encontrada e ainda não instalada.
+    available: Option<String>,
     background: Rgb,
     config: lyricsmpris::Config,
     engine: Option<Engine>,
@@ -91,6 +94,8 @@ impl App {
             source_done: false,
             restart: None,
             next_update: Instant::now() + UPDATE_FIRST,
+            updating: false,
+            available: None,
             background,
             config: super::engine::config()?,
             engine: None,
@@ -140,7 +145,7 @@ impl App {
             }
             Event::Cover(..) => {}
             Event::Error(m) => self.say(m),
-            Event::Update(m) => self.message = Some((m, Instant::now() + UPDATE_NOTICE)),
+            Event::Update(r, asked) => self.on_update(r, asked),
         }
     }
 
@@ -200,16 +205,52 @@ impl App {
         if mode == Atualizar::Nunca || Instant::now() < self.next_update {
             return;
         }
+        self.update(mode == Atualizar::Sozinho, false);
+    }
+
+    fn update(&mut self, install: bool, asked: bool) {
         self.next_update = Instant::now() + UPDATE_EVERY;
+        if std::mem::replace(&mut self.updating, true) {
+            return;
+        }
         let tx = self.tx.clone();
         tokio::spawn(async move {
-            // Falha de rede não interessa a quem não pediu: tenta amanhã.
-            if let Ok(found) = update::check(mode == Atualizar::Sozinho).await
-                && found != update::Outcome::Latest
-            {
-                let _ = tx.send(Event::Update(found.text())).await;
-            }
+            let _ = tx.send(Event::Update(update::check(install).await, asked)).await;
         });
+    }
+
+    fn on_update(&mut self, r: Result<update::Outcome, String>, asked: bool) {
+        self.updating = false;
+        let text = match &r {
+            Ok(o) => {
+                self.available = match o {
+                    update::Outcome::Available(v) => Some(v.clone()),
+                    _ => None,
+                };
+                o.text()
+            }
+            Err(e) => e.clone(),
+        };
+        // Sem ninguém ter pedido, só interessa o que mudou; falha de rede tenta amanhã.
+        if asked || matches!(r, Ok(update::Outcome::Installed(_) | update::Outcome::Available(_))) {
+            self.message = Some((text, Instant::now() + UPDATE_NOTICE));
+        }
+    }
+
+    /// Linha de atualização nos ajustes.
+    pub fn update_row(&self) -> (String, String) {
+        let label = match &self.available {
+            Some(v) if update::can_install() => format!("Instalar a versão {v}"),
+            _ => Item::Procurar.label(),
+        };
+        let value = if self.updating { "procurando…".into() } else { self.settings.now.value(Item::Procurar) };
+        (label, value)
+    }
+
+    /// Procura agora; se já achou uma versão antes, instala.
+    pub fn ask_update(&mut self) {
+        self.hush();
+        self.update(self.available.is_some() || self.settings.now.programa.atualizar == Atualizar::Sozinho, true);
     }
 
     pub fn playing(&self) -> bool {

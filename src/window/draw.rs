@@ -588,7 +588,8 @@ impl Scene<'_> {
             let vw = self.width(&value);
             self.hits.push((seen, Hit::Row(i, 1)));
             let mut end = a.w - PAD;
-            if settings {
+            let arrows = settings && !r.action;
+            if arrows {
                 // ‹ valor ›
                 let right = Area::new(end - rh * 0.7, a.y, rh * 0.7 + PAD, rh).cut(&list);
                 let left = Area::new(end - rh * 1.4 - vw, a.y, rh * 0.7, rh).cut(&list);
@@ -600,7 +601,7 @@ impl Scene<'_> {
                 end -= rh * 0.7;
             }
             self.write(&value, (end - vw, ty), list, (0.0, 0.0), |_| c);
-            end -= vw + if settings { rh * 0.7 } else { 0.0 } + 6.0;
+            end -= vw + if arrows { rh * 0.7 } else { 0.0 } + 6.0;
             let label = Area::new(PAD, ty, end - PAD, rh).cut(&list);
             let k = Self::key(&r.label, size * 0.92, false);
             self.write(&k, (PAD, ty), label, (0.0, 0.0), |_| c);
