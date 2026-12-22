@@ -51,7 +51,7 @@ No GNOME e no X11, use o terminal.
 | Mouse | Ação |
 |---|---|
 | arrastar | move, inclusive para outro monitor |
-| bordas e cantos | redimensiona; nos cantos a letra cresce junto |
+| bordas e cantos | redimensiona; o texto só muda se largura e altura mudarem juntas |
 | arrastar com o botão direito | redimensiona pelo canto mais próximo |
 | botão do meio | joga para o outro monitor |
 | ⇄ | próxima fonte da letra (botão direito: lista) |

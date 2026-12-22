@@ -71,6 +71,18 @@ struct Press {
     font: f64,
 }
 
+/// Quanto o texto muda quando a janela muda de tamanho pela diagonal: só se largura
+/// e altura forem para o mesmo lado, e na medida da que mudou menos.
+fn text_growth(w: f64, h: f64) -> f64 {
+    if w > 1.0 && h > 1.0 {
+        w.min(h)
+    } else if w < 1.0 && h < 1.0 {
+        w.max(h)
+    } else {
+        1.0
+    }
+}
+
 pub struct Panel {
     pub app: App,
     pub screens: Vec<Screen>,
@@ -274,8 +286,7 @@ impl Panel {
                 let x = if h < 0 { start.x + start.w - w } else { start.x };
                 let y = if v > 0 { start.y + start.h - height } else { start.y };
                 if h != 0 && v != 0 {
-                    // Na diagonal a letra cresce junto.
-                    let by = (f64::from(w) / f64::from(start.w) * f64::from(height) / f64::from(start.h)).sqrt();
+                    let by = text_growth(f64::from(w) / f64::from(start.w), f64::from(height) / f64::from(start.h));
                     self.app.settings.now.texto.tamanho = (font * by * 2.0).round().clamp(16.0, 80.0) / 2.0;
                 }
                 self.set_geometry(Geometry { x, y, w, h: height });
@@ -378,5 +389,20 @@ impl Panel {
             self.view.roll += by;
             self.rolled = Instant::now();
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::text_growth;
+
+    #[test]
+    fn text_follows_only_when_both_sides_change() {
+        assert_eq!(text_growth(2.0, 1.0), 1.0);
+        assert_eq!(text_growth(1.0, 0.5), 1.0);
+        assert_eq!(text_growth(1.5, 0.8), 1.0);
+        assert_eq!(text_growth(2.0, 1.1), 1.1);
+        assert_eq!(text_growth(0.5, 0.9), 0.9);
+        assert_eq!(text_growth(1.5, 1.5), 1.5);
     }
 }
