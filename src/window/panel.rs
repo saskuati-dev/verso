@@ -335,7 +335,14 @@ impl Panel {
                     self.app.next_source(1);
                 }
             }
-            Hit::Row(i, dir) => self.app.menu_act(i, if right { -dir } else { dir }),
+            Hit::Row(i, dir) => {
+                let kind = self.app.menu.map(|m| m.kind);
+                self.app.menu_act(i, if right { -dir } else { dir });
+                self.quit |= self.app.quit;
+                if self.app.menu.map(|m| m.kind) != kind {
+                    self.show_selected();
+                }
+            }
             _ if right => self.toggle_menu(Kind::Settings),
             Hit::Previous => self.app.command("Previous"),
             Hit::Toggle => self.app.command("PlayPause"),
@@ -350,6 +357,10 @@ impl Panel {
                 self.view.roll = 0.0;
             }
             Hit::Settings => self.toggle_menu(Kind::Settings),
+            Hit::Back => {
+                self.app.menu_back();
+                self.show_selected();
+            }
             Hit::CloseMenu => self.app.menu = None,
             Hit::Quit => self.quit = true,
         }
@@ -357,6 +368,10 @@ impl Panel {
 
     fn toggle_menu(&mut self, k: Kind) {
         self.app.toggle_menu(k);
+        self.show_selected();
+    }
+
+    fn show_selected(&mut self) {
         // Abre já mostrando a linha atual.
         let row = (self.app.settings.now.texto.tamanho as f32 * 1.75).round();
         self.view.menu_scroll = self.app.menu.map_or(0.0, |m| m.selected.saturating_sub(1) as f32 * row);

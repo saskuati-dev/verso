@@ -77,7 +77,7 @@ impl Ui {
             Input::Key(k) if k.kind != KeyEventKind::Release && app.menu.is_some() => {
                 let row = app.menu.map_or(0, |m| m.selected);
                 match k.code {
-                    KeyCode::Esc | KeyCode::Char('q') => app.menu = None,
+                    KeyCode::Esc | KeyCode::Char('q') | KeyCode::Backspace => app.menu_back(),
                     KeyCode::Char('c') if k.modifiers.contains(KeyModifiers::CONTROL) => return true,
                     KeyCode::Char('c') => app.toggle_menu(Kind::Settings),
                     KeyCode::Char('l') => app.toggle_menu(Kind::Sources),
@@ -138,6 +138,7 @@ impl Ui {
                         }
                         Some((_, Hit::Source)) => app.next_source(1),
                         Some((_, Hit::Settings)) => app.toggle_menu(Kind::Settings),
+                        Some((_, Hit::Back)) => app.menu_back(),
                         Some((_, Hit::Row(i))) => app.menu_act(i, 1),
                         None => {}
                     },
@@ -190,7 +191,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Box<dyn std::error::Error
         };
         tokio::select! {
             i = input.next() => match i {
-                Some(Ok(i)) => if ui.input(&mut app, i) { break },
+                Some(Ok(i)) => if ui.input(&mut app, i) || app.quit { break },
                 _ => break,
             },
             Some(e) = events.recv() => app.on_event(e),

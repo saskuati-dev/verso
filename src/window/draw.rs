@@ -28,6 +28,7 @@ pub enum Hit {
     Settings,
     /// Linha do menu e o sentido da mudança.
     Row(usize, i32),
+    Back,
     CloseMenu,
     Quit,
 }
@@ -556,10 +557,15 @@ impl Scene<'_> {
         let rh = (size * 1.75).round();
         let title = Area::new(PAD, area.y + 1.0, area.w - PAD * 2.0, rh);
         let k = Self::key(app.menu_title(), size, true);
-        self.write(&k, (title.x, title.y + rh * 0.12), title, (0.0, 0.0), |_| app.accent);
+        let mut x = title.x;
+        if app.menu.is_some_and(|m| m.kind == Kind::Providers) {
+            self.button(v, Area::new(0.0, title.y, rh * 0.7 + PAD, rh), Hit::Back, Icon::Left);
+            x += rh * 0.7;
+        }
+        self.write(&k, (x, title.y + rh * 0.12), title, (0.0, 0.0), |_| app.accent);
         self.button(v, Area::new(title.x + title.w - rh, title.y, rh, rh), Hit::CloseMenu, Icon::Close);
         if app.menu.is_some_and(|m| m.kind == Kind::Settings) {
-            let k = Self::key("Fechar o verso", size * 0.84, false);
+            let k = Self::key("Sair", size * 0.84, false);
             let w = self.width(&k);
             let a = Area::new(title.x + title.w - rh - w - 8.0, title.y, w + 8.0, rh);
             let c = if v.mouse.is_some_and(|m| a.has(m)) { [255; 3] } else { DIM };
@@ -570,7 +576,7 @@ impl Scene<'_> {
         if rows.is_empty() {
             return self.center("Nenhuma letra encontrada ainda", size, list, DIM);
         }
-        let settings = app.menu.is_some_and(|m| m.kind == Kind::Settings);
+        let settings = app.menu.is_some_and(|m| m.kind != Kind::Sources);
         let most = (rows.len() as f32 * rh - list.h).max(0.0);
         let from = v.menu_scroll.clamp(0.0, most);
         for (i, r) in rows.iter().enumerate() {

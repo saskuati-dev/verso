@@ -45,6 +45,8 @@ pub struct App {
     pub accent: Rgb,
     pub settings: Store,
     pub menu: Option<Menu>,
+    /// O usuário pediu para sair.
+    pub quit: bool,
     song: Song,
     /// A fonte lembrada (ou escolhida agora) já foi aplicada a esta música.
     source_done: bool,
@@ -90,6 +92,7 @@ impl App {
             accent: color::DEFAULT,
             settings,
             menu: None,
+            quit: false,
             song: Song::default(),
             source_done: false,
             restart: None,

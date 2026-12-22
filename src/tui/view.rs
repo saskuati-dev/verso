@@ -22,6 +22,7 @@ pub enum Hit {
     Source,
     Settings,
     Row(usize),
+    Back,
 }
 
 #[derive(Default)]
@@ -247,6 +248,9 @@ fn menu(f: &mut Frame, app: &App, area: Rect, accent: Color, out: &mut Layout) {
     let selected = app.menu.map_or(0, |m| m.selected);
     let body = if area.height > 2 {
         f.render_widget(Line::styled(app.menu_title(), Style::new().fg(accent).bold()).centered(), row(area, 0));
+        let back = Rect { width: 3.min(area.width), ..row(area, 0) };
+        f.render_widget(Span::styled(" ‹", Style::new().fg(DIM)), back);
+        out.hits.push((back, Hit::Back));
         Rect { y: area.y + 1, height: area.height - 1, ..area }
     } else {
         area

@@ -6,7 +6,10 @@ use super::settings::Item;
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Kind {
     Settings,
+    /// Versões da letra desta música.
     Sources,
+    /// Onde procurar letras; fica dentro dos ajustes.
+    Providers,
 }
 
 #[derive(Debug, Clone, Copy)]
@@ -29,15 +32,24 @@ impl App {
         let open = self.menu.is_some_and(|m| m.kind == kind);
         let selected = match kind {
             Kind::Sources => self.source_index().unwrap_or(0),
-            Kind::Settings => 0,
+            Kind::Settings | Kind::Providers => 0,
         };
         self.menu = (!open).then_some(Menu { kind, selected });
         self.hush();
     }
 
+    /// Volta ao menu de onde este saiu, ou fecha.
+    pub fn menu_back(&mut self) {
+        let inner = self.menu.is_some_and(|m| m.kind == Kind::Providers);
+        let selected = Item::all().iter().position(|i| *i == Item::Fontes).unwrap_or(0);
+        self.menu = inner.then_some(Menu { kind: Kind::Settings, selected });
+        self.hush();
+    }
+
     pub fn menu_title(&self) -> &'static str {
         match self.menu.map(|m| m.kind) {
-            Some(Kind::Sources) => "Fonte da letra",
+            Some(Kind::Sources) => "Letra desta música",
+            Some(Kind::Providers) => "Fontes da letra",
             _ => "Ajustes",
         }
     }
@@ -51,8 +63,19 @@ impl App {
                         let (label, value) = self.update_row();
                         Row { label, value, current: false, action: true }
                     }
+                    Item::Fontes => Row {
+                        label: i.label(),
+                        value: format!("{} ›", self.settings.now.value(i)),
+                        current: false,
+                        action: true,
+                    },
+                    Item::Sair => Row { label: i.label(), value: String::new(), current: false, action: true },
                     _ => Row { label: i.label(), value: self.settings.now.value(i), current: false, action: false },
                 })
+                .collect(),
+            Some(Kind::Providers) => Item::providers()
+                .into_iter()
+                .map(|i| Row { label: i.label(), value: self.settings.now.value(i), current: false, action: false })
                 .collect(),
             Some(Kind::Sources) => self
                 .sources()
@@ -87,9 +110,16 @@ impl App {
         match m.kind {
             Kind::Settings => match Item::all().get(row) {
                 Some(Item::Procurar) => self.ask_update(),
+                Some(Item::Fontes) => self.toggle_menu(Kind::Providers),
+                Some(Item::Sair) => self.quit = true,
                 Some(i) => self.change_setting(*i, dir),
                 None => {}
             },
+            Kind::Providers => {
+                if let Some(i) = Item::providers().get(row) {
+                    self.change_setting(*i, dir);
+                }
+            }
             Kind::Sources => {
                 if let Some(f) = self.sources().get(row).map(|s| s.fingerprint) {
                     self.show_source(f);

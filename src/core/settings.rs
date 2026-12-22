@@ -136,6 +136,10 @@ pub enum Item {
     Atualizar,
     /// Não é um valor: ao acionar, procura (ou instala) uma versão nova.
     Procurar,
+    /// Abre o menu das fontes de letra.
+    Fontes,
+    /// Fecha o programa.
+    Sair,
     Provider(&'static str),
 }
 
@@ -160,7 +164,7 @@ fn step(v: f64, by: f64, min: f64, max: f64) -> f64 {
 impl Item {
     pub fn all() -> Vec<Self> {
         use Item::*;
-        let mut v = vec![
+        vec![
             SempreVisivel,
             Opacidade,
             OpacidadeMouse,
@@ -173,11 +177,15 @@ impl Item {
             Karaoke,
             SemTempo,
             Atraso,
+            Fontes,
             Atualizar,
             Procurar,
-        ];
-        v.extend(SUPPORTED_PROVIDERS.iter().map(|p| Provider(p)));
-        v
+            Sair,
+        ]
+    }
+
+    pub fn providers() -> Vec<Self> {
+        SUPPORTED_PROVIDERS.iter().map(|p| Self::Provider(p)).collect()
     }
 
     pub fn label(self) -> String {
@@ -195,7 +203,9 @@ impl Item {
             Self::Atraso => "Atraso padrão da letra".into(),
             Self::Atualizar => "Atualizar o verso".into(),
             Self::Procurar => "Procurar atualizações".into(),
-            Self::Provider(p) => format!("Buscar em {p}"),
+            Self::Fontes => "Fontes da letra".into(),
+            Self::Sair => "Sair do verso".into(),
+            Self::Provider(p) => p.into(),
         }
     }
 }
@@ -225,19 +235,24 @@ impl Settings {
                 ATUALIZAR.iter().find(|(v, ..)| *v == now).map_or("", |(.., t)| t).into()
             }
             Item::Procurar => env!("CARGO_PKG_VERSION").into(),
+            Item::Fontes => {
+                let all = SUPPORTED_PROVIDERS.len();
+                format!("{} de {all}", self.providers().len())
+            }
+            Item::Sair => String::new(),
             Item::Provider(p) => onoff(!self.letra.desligadas.iter().any(|d| d == p)),
         }
     }
 
     /// Muda um valor (`dir`: +1 ou -1) e diz onde ele fica no arquivo.
-    fn change(&mut self, i: Item, dir: i32) -> (&'static str, &'static str, toml_edit::Value) {
+    fn change(&mut self, i: Item, dir: i32) -> Option<(&'static str, &'static str, toml_edit::Value)> {
         let d = f64::from(dir);
         let (j, t, l) = (&mut self.janela, &mut self.texto, &mut self.letra);
         fn flip(v: &mut bool) -> toml_edit::Value {
             *v = !*v;
             (*v).into()
         }
-        match i {
+        Some(match i {
             Item::SempreVisivel => ("janela", "sempre_visivel", flip(&mut j.sempre_visivel)),
             Item::Opacidade => {
                 j.opacidade = round2(step(j.opacidade, 0.05 * d, 0.2, 1.0));
@@ -282,7 +297,8 @@ impl Settings {
                 *now = v;
                 ("programa", "atualizar", name.into())
             }
-            Item::Procurar => unreachable!("é uma ação, não um valor"),
+            // São ações: não há valor a mudar.
+            Item::Procurar | Item::Fontes | Item::Sair => return None,
             Item::Provider(p) => {
                 match l.desligadas.iter().position(|d| d == p) {
                     Some(at) => drop(l.desligadas.remove(at)),
@@ -292,7 +308,7 @@ impl Settings {
                 }
                 ("letra", "desligadas", l.desligadas.iter().map(String::as_str).collect::<toml_edit::Array>().into())
             }
-        }
+        })
     }
 
     /// Fontes de letra ligadas, na ordem escolhida; as não citadas vêm depois.
@@ -365,7 +381,7 @@ impl Store {
     }
 
     pub fn change(&mut self, i: Item, dir: i32) -> Result<(), String> {
-        let (table, key, v) = self.now.change(i, dir);
+        let Some((table, key, v)) = self.now.change(i, dir) else { return Ok(()) };
         self.save(&[(table, key, v)])
     }
 
