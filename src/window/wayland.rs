@@ -69,6 +69,8 @@ struct Window {
     shm: Shm,
     pool: SlotPool,
     effects: Option<ExtBackgroundEffectManagerV1>,
+    /// O KWin tem o efeito que entorta o fundo (pasta `kwin`).
+    lens: bool,
     shapes: Option<CursorShapeManager>,
     shape: Option<WpCursorShapeDeviceV1>,
     pointer: Option<wl_pointer::WlPointer>,
@@ -83,8 +85,24 @@ struct Window {
     panel: Panel,
 }
 
+/// O efeito `verso_vidro` está ligado no KWin?
+async fn has_lens(bus: &zbus::Connection) -> bool {
+    let ask = bus.call_method(
+        Some("org.kde.KWin"),
+        "/Effects",
+        Some("org.kde.kwin.Effects"),
+        "isEffectLoaded",
+        &"verso_vidro",
+    );
+    match tokio::time::timeout(Duration::from_secs(1), ask).await {
+        Ok(Ok(m)) => m.body().deserialize().unwrap_or(false),
+        _ => false,
+    }
+}
+
 pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
-    let _bus = only_one().await?;
+    let bus = only_one().await?;
+    let lens = has_lens(&bus).await;
     let conn = Connection::connect_to_env()
         .map_err(|_| "Não achei um ambiente Wayland. No terminal, use: verso --terminal")?;
     let (globals, mut queue) = registry_queue_init(&conn)?;
@@ -103,6 +121,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
         layers,
         shm,
         effects: globals.bind(&qh, 1..=1, ()).ok(),
+        lens,
         shapes: CursorShapeManager::bind(&globals, &qh).ok(),
         shape: None,
         pointer: None,
@@ -249,7 +268,12 @@ impl Window {
         let (w, h) = s.size;
         if let Some(e) = &s.effect {
             let region = Region::new(&self.compositor)?;
-            if set.fosco() {
+            if set.liquid_glass && self.lens {
+                // Fora da janela o desfoque comum não faz nada; para o efeito
+                // `verso_vidro` é o sinal de agir, com o raio dos cantos.
+                let r = set.raio() as i32;
+                region.add(-r, -r, r, r);
+            } else if set.fosco() {
                 blur_area(&region, w as i32, h as i32, set.raio() as i32);
             }
             e.set_blur_region(Some(region.wl_region()));

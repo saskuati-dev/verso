@@ -401,7 +401,13 @@ impl Scene<'_> {
         let side = (a.h * 0.62).min(a.w * 0.8);
         let at = Area::new(a.x + (a.w - side) / 2.0, a.y + (a.h - side) / 2.0, side, side);
         if let Some(p) = icon.path(at) {
-            self.fill(&p, if over { [255; 3] } else { DIM });
+            if self.glass {
+                // Contorno escuro: o vidro pode estar sobre algo claro.
+                let t = Transform::from_scale(self.scale, self.scale);
+                let line = tiny_skia::Stroke { width: 1.6, ..Default::default() };
+                self.pm.stroke_path(&p, &Self::paint([0; 3], 0.35), &line, t, None);
+            }
+            self.fill(&p, if over || self.glass { [255; 3] } else { DIM });
         }
         self.hits.push((a, hit));
     }

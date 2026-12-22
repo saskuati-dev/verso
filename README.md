@@ -94,6 +94,25 @@ Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
 liquid glass, opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
 letra e players a ignorar.
 
+### Liquid glass
+
+Nos ajustes, *Liquid glass* dá à janela aparência de vidro e assume opacidade,
+fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz; no KDE
+Plasma, também o desfoque.
+
+Para o fundo se curvar na borda, como numa lente, o KWin precisa de um efeito que
+fica em [`kwin/`](kwin) e só age na janela do verso. Com os pacotes de
+desenvolvimento do KWin (no Fedora, `sudo dnf install cmake gcc-c++
+extra-cmake-modules kwin-devel`):
+
+```sh
+kwin/instalar.sh
+```
+
+Depois, reabra o verso. O KWin só aceita efeitos compilados para a versão exata
+dele: quando ele for atualizado, rode o script de novo. Enquanto isso o verso usa
+o desfoque comum. Esse efeito é GPL-2.0-or-later, por derivar do desfoque do KWin.
+
 ## Windows
 
 Lê os programas que aparecem nos controles de mídia do sistema (Spotify,
