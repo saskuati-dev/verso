@@ -1,151 +1,144 @@
 # verso
 
-Letra sincronizada, capa e controles numa **janela flutuante** ou no terminal,
-para **qualquer player** no Linux e no Windows: Spotify, VLC, mpv, Firefox,
-Chrome... e o Qobuz, até rodando no Wine.
+Synced lyrics, cover art and controls in a **floating window** or in your
+terminal, for **any media player** on Linux and Windows: Spotify, VLC, mpv,
+Firefox, Chrome... Written in Rust.
 
-*Synced lyrics, cover art and controls in an always-on-top overlay or in your
-terminal, for any media player on Linux (MPRIS) or Windows. Interface in
-Brazilian Portuguese. Written in Rust.*
+[Português](README.pt-BR.md) · The app's interface is in Brazilian Portuguese;
+this page gives the labels you will see.
 
-- Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
-- Letra fora de sincronia? Um clique troca a fonte; a escolha fica salva por música.
-- Clique num verso para pular até ele (se o player permitir).
-- Karaokê palavra por palavra, quando a letra tem esses tempos.
-- Cor de destaque tirada da capa, sempre com contraste verificado.
-- Atraso da letra ajustável e salvo por música, útil em clipes.
+- Follows whatever started playing last, or only the source you pin.
+- Lyrics out of sync? One click switches the lyrics source, and the choice is
+  remembered per song.
+- Click a line to jump to it (if the player allows seeking).
+- Word-by-word karaoke, when the lyrics carry those timings.
+- Accent color taken from the cover, always checked for contrast.
+- Adjustable lyrics delay, saved per song. Handy for music videos.
+- Optional *liquid glass* look, with the background bending at the window's edge.
 
-## Instalar
+## Install
 
-Baixe em [Releases](https://github.com/saskuati-dev/verso/releases):
+Get it from [Releases](https://github.com/saskuati-dev/verso/releases):
 
-| Distro | Comando |
+| System | How |
 |---|---|
-| Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (ou `zypper`) |
+| Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (or `zypper`) |
 | Debian 12+, Ubuntu 22.04+ | `sudo apt install ./verso_*.deb` |
-| Arch | `makepkg -si` com o `packaging/PKGBUILD` |
-| Qualquer uma (glibc 2.35+) | `chmod +x verso-*.AppImage` e abra |
-| Windows 10 (1809) ou 11 | baixe e abra o `verso-*-windows-x86_64.exe` |
-| Outras (glibc 2.35+) | extraia o `.tar.gz` e copie `verso` para o seu `PATH` |
+| Arch | `makepkg -si` with `packaging/PKGBUILD` |
+| Any distro (glibc 2.35+) | `chmod +x verso-*.AppImage` and open it |
+| Windows 10 (1809) or 11 | download and open `verso-*-windows-x86_64.exe` |
+| Other (glibc 2.35+) | extract the `.tar.gz` and copy `verso` to your `PATH` |
 
-O `.exe` não tem assinatura paga, então o Windows pode avisar que não conhece o
-autor: *Mais informações → Executar assim mesmo*.
+The `.exe` is not signed, so Windows may warn that it does not know the author:
+*More info → Run anyway*.
 
-### Atualizações
+### Updates
 
-O `.exe`, o AppImage e o binário solto se atualizam sozinhos: ao abrir e uma vez
-por dia, o verso consulta o GitHub, baixa a versão nova, confere e troca o
-arquivo; ela vale na próxima vez que abrir. Instalado por `.deb`, `.rpm` ou
-pacote do Arch, ele só avisa. Para mudar, use os ajustes (sozinho, só avisar ou
-nunca). Para procurar na hora: ajustes → *Procurar
-atualizações*, ou `verso --atualizar`.
+The `.exe`, the AppImage and the standalone binary update themselves: on start
+and once a day, verso asks GitHub for a newer version, downloads it, verifies it
+and replaces the file. The new version is used the next time you open it. When
+installed from a `.deb`, `.rpm` or Arch package, it only tells you. You can
+change this in the settings (*Atualizar o verso*: automatic, notify only or
+never). To check right away, use *Procurar atualizações* in the settings or run
+`verso --atualizar`.
 
-Do código-fonte:
+### From source
 
-    rustup target add x86_64-pc-windows-msvc   # para o ajudante do Qobuz
+    rustup target add x86_64-pc-windows-msvc   # Linux only
     cargo build --release
 
-## Usar
+## Usage
 
-    verso --janela         janela flutuante, sobre as outras
-    verso                  no terminal
-    verso --fontes         lista as fontes abertas
-    verso --fonte firefox  segue só uma fonte
+    verso --janela         floating window, above the others
+    verso                  in the terminal
+    verso --fontes         list the open sources
+    verso --fonte firefox  follow a single source
 
-### Janela
+### Window
 
-Precisa de Wayland com layer-shell: KDE Plasma, Sway, Hyprland, niri, COSMIC...
-No GNOME e no X11, use o terminal.
+On Linux it needs Wayland with layer-shell: KDE Plasma, Sway, Hyprland, niri,
+COSMIC... On GNOME and X11, use the terminal.
 
-| Mouse | Ação |
+| Mouse | Action |
 |---|---|
-| arrastar | move, inclusive para outro monitor |
-| bordas e cantos | redimensiona; o texto só muda se largura e altura mudarem juntas |
-| arrastar com o botão direito | redimensiona pelo canto mais próximo |
-| botão do meio | joga para o outro monitor |
-| ⇄ | próxima fonte da letra (botão direito: lista) |
-| clique num verso ou na linha do topo | vai para aquele ponto |
-| roda | rola a letra |
-| botão direito | ajustes |
+| drag | move, including to another monitor |
+| edges and corners | resize; the text only changes when width and height change together |
+| drag with the right button | resize from the nearest corner |
+| middle button | send to the other monitor |
+| ⇄ | next lyrics source (right button: list) |
+| click a line or the bar at the top | jump to that point |
+| wheel | scroll the lyrics |
+| right button | settings |
 
 ### Terminal
 
-| Tecla / mouse | Ação |
+| Key / mouse | Action |
 |---|---|
-| clique num verso | vai para ele |
-| clique na linha do topo | vai para aquele ponto |
-| espaço, `n`, `p` | pausa, próxima, anterior |
-| ← → | 5 s para trás / frente |
-| roda, ↑ ↓ | rola a letra (volta sozinha em 4 s) |
-| `+` `-` | atraso da letra |
-| Tab | troca ou fixa a fonte |
-| `r` / `R` | próxima fonte da letra / anterior |
-| `l` | lista das versões da letra |
-| `c` | ajustes |
-| `?` / `q` | ajuda / sair |
+| click a line | jump to it |
+| click the bar at the top | jump to that point |
+| space, `n`, `p` | pause, next, previous |
+| ← → | 5 s back / forward |
+| wheel, ↑ ↓ | scroll the lyrics (returns on its own after 4 s) |
+| `+` `-` | lyrics delay |
+| Tab | switch or pin the source |
+| `r` / `R` | next / previous lyrics source |
+| `l` | list of lyrics versions |
+| `c` | settings |
+| `?` / `q` | help / quit |
 
-A capa aparece como imagem no kitty, Ghostty e WezTerm, e em blocos coloridos
-nos outros terminais.
+The cover shows as an image in kitty, Ghostty and WezTerm, and as colored blocks
+in other terminals.
 
-## Configurar
+## Settings
 
-Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
-`~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
-liquid glass, opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
-letra e players a ignorar.
+Almost everything is in the settings (button or `c` key) and in the commented
+file `~/.config/verso/config.toml`, applied as soon as you save it: monitor,
+position, liquid glass, opacity, blur, corners, text, color, default delay, order
+of the lyrics sources and players to ignore.
 
 ### Liquid glass
 
-Nos ajustes, *Liquid glass* dá à janela aparência de vidro e assume opacidade,
-fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz.
+*Liquid glass* in the settings gives the window a glass look and takes over
+opacity, blur and corners. Every system gets the edge that catches the light.
 
-No Windows (10 2004 ou mais novo) o fundo também é desfocado e se curva na borda,
-como numa lente. Para isso o verso captura o monitor onde está, só na memória e só
-enquanto o vidro está ligado; nada é gravado nem enviado. Nesse tempo a janela não
-aparece em prints, gravações nem no compartilhamento de tela, e o Windows 10 pode
-mostrar uma borda amarela no monitor.
+On Windows (10 2004 or newer) the background is also blurred and bends at the
+edge, like a lens. To do that, verso captures the monitor it is on, in memory
+only and only while the glass is on; nothing is saved or sent. Meanwhile the
+window does not show up in screenshots, recordings or screen sharing, and Windows
+10 may draw a yellow border around the monitor.
 
-No KDE Plasma vem o desfoque; para a curva, o KWin precisa de um efeito que
-fica em [`kwin/`](kwin) e só age na janela do verso. Com os pacotes de
-desenvolvimento do KWin (no Fedora, `sudo dnf install cmake gcc-c++
+On KDE Plasma you get the blur; for the bending, KWin needs an effect that lives
+in [`kwin/`](kwin) and only acts on verso's window. With KWin's development
+packages installed (on Fedora, `sudo dnf install cmake gcc-c++
 extra-cmake-modules kwin-devel`):
 
 ```sh
 kwin/instalar.sh
 ```
 
-Depois, reabra o verso. O KWin só aceita efeitos compilados para a versão exata
-dele: quando ele for atualizado, rode o script de novo. Enquanto isso o verso usa
-o desfoque comum. Esse efeito é GPL-2.0-or-later, por derivar do desfoque do KWin.
+Then reopen verso. KWin only accepts effects built for its exact version, so run
+the script again after KWin is updated; until then verso falls back to the
+regular blur.
 
 ## Windows
 
-Lê os programas que aparecem nos controles de mídia do sistema (Spotify,
-navegadores, Qobuz...). Aberto por um clique, mostra a janela flutuante; chamado
-de um terminal, usa o terminal. O arquivo de ajustes fica em
-`%APPDATA%\verso\config.toml`. Não há fundo fosco.
+Reads the programs that appear in the system's media controls (Spotify,
+browsers...). Opened with a click, it shows the floating window; started from a
+terminal, it uses the terminal. The settings file is
+`%APPDATA%\verso\config.toml`. The background is only blurred with liquid glass.
 
-## Qobuz no Wine
+## Privacy
 
-O Qobuz não aparece para o Linux quando roda no Wine. A ponte resolve isso:
+To find the lyrics, the song's title, artist, album and duration are sent to
+online lyrics services. The update check contacts GitHub and sends only the
+program's version. Both can be turned off in the settings. Your own accounts and
+servers go in `~/.config/lyricsmpris/config.toml` (see
+`crates/lyricsmpris/README.md`).
 
-    systemctl --user start verso-qobuz.service
+## Credits
 
-Ela só lê os arquivos que o próprio Qobuz grava e envia teclas de mídia. Como
-ele não tem um comando para pular, a ponte clica na barra de progresso dele;
-uma atualização que mude o visual pode quebrar essa parte.
+The lyrics engine is [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust)
+by BEST8OY (MIT), included in `crates/lyricsmpris`.
 
-## Privacidade
-
-Para achar a letra, título, artista, álbum e duração da música são enviados a
-serviços de letras na internet. A busca por atualizações consulta o GitHub e
-envia só a versão do programa. Para desligar algum, use os
-ajustes. Contas e endereços próprios ficam em `~/.config/lyricsmpris/config.toml`
-(veja `crates/lyricsmpris/README.md`).
-
-## Créditos
-
-O motor de letras é o [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust),
-de BEST8OY (MIT), incluído em `crates/lyricsmpris`.
-
-Licença MIT. Projeto independente, sem vínculo com o Qobuz ou outros serviços.
+MIT license; the effect in `kwin/` is GPL-2.0-or-later. Independent project, not
+affiliated with any player or lyrics service.
