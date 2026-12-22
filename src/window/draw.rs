@@ -59,6 +59,8 @@ pub struct View {
     /// Deslocamento da letra pela roda do mouse.
     pub roll: f32,
     pub menu_scroll: f32,
+    /// O sistema desfoca o que está atrás da janela.
+    pub blur: bool,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -98,7 +100,7 @@ pub struct Painter {
     glyphs: SwashCache,
     shaped: HashMap<Key, Buffer>,
     family: String,
-    cover: Option<((u64, u32), Pixmap)>,
+    cover: Option<((u64, u32, bool), Pixmap)>,
     scroll: f32,
     scroll_track: String,
     hover: f32,
@@ -112,6 +114,7 @@ struct Scene<'a> {
     p: &'a mut Painter,
     pm: Pixmap,
     scale: f32,
+    glass: bool,
     hits: Vec<(Area, Hit)>,
     again: Again,
 }
@@ -169,7 +172,7 @@ impl Painter {
         self.last = Instant::now();
         let real = |v: u32| ((v as f32 * scale).round() as u32).max(1);
         let pm = Pixmap::new(real(w), real(h)).unwrap();
-        let mut s = Scene { p: self, pm, scale, hits: vec![], again: Again::Never };
+        let mut s = Scene { p: self, pm, scale, glass: set.janela.liquid_glass, hits: vec![], again: Again::Never };
 
         let goal = f32::from(u8::from(v.mouse.is_some()));
         s.p.hover = approach(s.p.hover, goal, dt * 14.0, 0.01);
@@ -177,11 +180,11 @@ impl Painter {
             s.again = Again::Now;
         }
         let j = &set.janela;
-        let opacity = j.opacidade as f32 + (j.opacidade_mouse - j.opacidade) as f32 * s.p.hover;
+        let opacity = j.tinta(s.p.hover, v.blur);
         let all = Area::new(0.0, 0.0, w as f32, h as f32);
         s.rect(all, [0, 0, 0], opacity);
         s.window(app, v, all, dt);
-        if j.vidro {
+        if j.liquid_glass {
             s.shine(j.raio() as f32);
         }
         if j.raio() > 0 {
@@ -227,7 +230,7 @@ fn reflections(w: u32, h: u32, radius: f32, scale: f32) -> Option<Pixmap> {
     let mut pm = Pixmap::new(w, h)?;
     let (hw, hh) = (w as f32 / 2.0, h as f32 / 2.0);
     let r = radius.min(hw).min(hh);
-    let bevel = (12.0 * scale).min(hw).min(hh);
+    let bevel = (15.0 * scale).min(hw).min(hh);
     for (i, px) in pm.pixels_mut().iter_mut().enumerate() {
         let (x, y) = ((i as u32 % w) as f32 + 0.5 - hw, (i as u32 / w) as f32 + 0.5 - hh);
         let (qx, qy) = (x.abs() - (hw - r), y.abs() - (hh - r));
@@ -245,9 +248,9 @@ fn reflections(w: u32, h: u32, radius: f32, scale: f32) -> Option<Pixmap> {
         let line = (1.0 - (depth / scale - 0.8).abs() / 0.9).clamp(0.0, 1.0);
         let slope = (1.0 - depth / bevel).clamp(0.0, 1.0).powi(2);
         let sheen = (1.0 - (y + hh) / (h as f32 * 0.55)).clamp(0.0, 1.0).powi(2) * 0.07;
-        let rim = if facing > 0.0 { facing * 0.75 } else { -facing * 0.45 };
-        let white = line * (0.12 + rim) + slope * facing.max(0.0) * 0.22 + sheen;
-        let dark = slope * (-facing).max(0.0) * 0.22 * (1.0 - line);
+        let rim = if facing > 0.0 { facing * 0.85 } else { -facing * 0.6 };
+        let white = line * (0.12 + rim) + slope * facing.max(0.0) * 0.30 + sheen;
+        let dark = slope * (-facing).max(0.0) * 0.30 * (1.0 - line);
         let white = white.min(1.0);
         let (c, a) = ((white * 255.0).round() as u8, ((white + dark * (1.0 - white)) * 255.0).round() as u8);
         *px = tiny_skia::PremultipliedColorU8::from_rgba(c, c, c, a.max(c))?;
@@ -351,10 +354,16 @@ impl Scene<'_> {
                 }
             }
         };
+        let shade = if self.glass { 0.36 } else { 0.28 };
         for shift in [(0.0, 1.0), (1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)] {
-            draw(shift, 0.28, &|_| [0; 3]);
+            draw(shift, shade, &|_| [0; 3]);
         }
-        draw((0.0, 0.0), 1.0, &color);
+        // O vidro deixa passar fundos claros, onde o cinza sumiria.
+        let glass = self.glass;
+        draw((0.0, 0.0), 1.0, &|g| match color(g) {
+            DIM if glass => [226; 3],
+            c => c,
+        });
     }
 
     /// Uma linha de texto que, se não couber, corre enquanto o mouse está na janela.
@@ -415,7 +424,7 @@ impl Scene<'_> {
             let thick = if v.mouse.is_some_and(|m| area.has(m)) { 4.0 } else { 2.0 };
             let part = (app.position() / len).clamp(0.0, 1.0) as f32;
             // No vidro, a borda é do reflexo: a linha fica logo abaixo.
-            let y = if app.settings.now.janela.vidro { 2.5 } else { 0.0 };
+            let y = if app.settings.now.janela.liquid_glass { 2.5 } else { 0.0 };
             self.rect(Area::new(0.0, y, all.w, thick), [255; 3], 0.16);
             self.rect(Area::new(0.0, y, all.w * part, thick), accent, 1.0);
             self.hits.push((area, Hit::Progress));
@@ -431,7 +440,7 @@ impl Scene<'_> {
             let area = if body.h < size * 13.0 { Area::new(0.0, 6.0, all.w, all.h - 6.0) } else { body };
             if area.y < head {
                 self.hits.retain(|(_, h)| *h == Hit::Progress);
-                self.erase(app, area);
+                self.erase(app, v, area);
             }
             self.menu(app, v, area, size);
         } else if body.h > size {
@@ -447,9 +456,9 @@ impl Scene<'_> {
     }
 
     /// Volta uma área ao fundo da janela.
-    fn erase(&mut self, app: &App, a: Area) {
+    fn erase(&mut self, app: &App, v: &View, a: Area) {
         let j = &app.settings.now.janela;
-        let o = j.opacidade as f32 + (j.opacidade_mouse - j.opacidade) as f32 * self.p.hover;
+        let o = j.tinta(self.p.hover, v.blur);
         let mut paint = Self::paint([0; 3], o);
         paint.blend_mode = tiny_skia::BlendMode::Source;
         if let Some(r) = Rect::from_xywh(a.x, a.y, a.w, a.h) {
@@ -518,7 +527,7 @@ impl Scene<'_> {
     fn cover(&mut self, app: &App, a: Area) -> bool {
         let Some(img) = &app.cover else { return false };
         let side = (a.w * self.scale).round() as u32;
-        if self.p.cover.as_ref().is_none_or(|(k, _)| *k != (app.cover_id, side)) {
+        if self.p.cover.as_ref().is_none_or(|(k, _)| *k != (app.cover_id, side, self.glass)) {
             // Corta em quadrado pelo meio (as do YouTube são largas).
             let cut = img.width().min(img.height());
             let (x, y) = ((img.width() - cut) / 2, (img.height() - cut) / 2);
@@ -528,7 +537,15 @@ impl Scene<'_> {
             for (d, s) in pm.data_mut().chunks_exact_mut(4).zip(small.pixels()) {
                 d.copy_from_slice(&[s[0], s[1], s[2], 255]);
             }
-            self.p.cover = Some(((app.cover_id, side), pm));
+            // Cantos concêntricos com os do vidro.
+            if self.glass
+                && let Some(mut m) = Mask::new(side, side)
+                && let Some(p) = rounded(Area::new(0.0, 0.0, side as f32, side as f32), 12.0 * self.scale)
+            {
+                m.fill_path(&p, FillRule::Winding, true, Transform::identity());
+                pm.apply_mask(&m);
+            }
+            self.p.cover = Some(((app.cover_id, side, self.glass), pm));
         }
         let (_, pm) = self.p.cover.as_ref().unwrap();
         let (x, y) = ((a.x * self.scale).round() as i32, (a.y * self.scale).round() as i32);

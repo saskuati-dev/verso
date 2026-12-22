@@ -29,7 +29,7 @@ use tokio::io::{Interest, unix::AsyncFd};
 use wayland_client::backend::WaylandError;
 use wayland_client::globals::registry_queue_init;
 use wayland_client::protocol::{wl_output, wl_pointer, wl_seat, wl_shm, wl_surface::WlSurface};
-use wayland_client::{Connection, Dispatch, QueueHandle};
+use wayland_client::{Connection, Dispatch, QueueHandle, WEnum};
 use wayland_protocols::ext::background_effect::v1::client::ext_background_effect_manager_v1::{
     self as effect_manager, ExtBackgroundEffectManagerV1,
 };
@@ -249,7 +249,7 @@ impl Window {
         let (w, h) = s.size;
         if let Some(e) = &s.effect {
             let region = Region::new(&self.compositor)?;
-            if set.desfoque {
+            if set.fosco() {
                 blur_area(&region, w as i32, h as i32, set.raio() as i32);
             }
             e.set_blur_region(Some(region.wl_region()));
@@ -462,13 +462,18 @@ impl ProvidesRegistryState for Window {
 
 impl Dispatch<ExtBackgroundEffectManagerV1, ()> for Window {
     fn event(
-        _: &mut Self,
+        window: &mut Self,
         _: &ExtBackgroundEffectManagerV1,
-        _: effect_manager::Event,
+        event: effect_manager::Event,
         _: &(),
         _: &Connection,
         _: &QueueHandle<Self>,
     ) {
+        // Chega ao abrir e quando o desfoque é ligado ou desligado no sistema.
+        if let effect_manager::Event::Capabilities { flags: WEnum::Value(c) } = event {
+            window.panel.view.blur = c.contains(effect_manager::Capability::Blur);
+            window.panel.dirty = true;
+        }
     }
 }
 

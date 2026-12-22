@@ -91,7 +91,7 @@ nos outros terminais.
 
 Quase tudo está nos ajustes (botão ou tecla `c`) e no arquivo comentado
 `~/.config/verso/config.toml`, que vale assim que é salvo: tela, posição,
-opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
+liquid glass, opacidade, fundo fosco, cantos, letra, cor, atraso padrão, ordem das fontes de
 letra e players a ignorar.
 
 ## Windows

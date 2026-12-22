@@ -41,7 +41,7 @@ impl App {
     /// Volta ao menu de onde este saiu, ou fecha.
     pub fn menu_back(&mut self) {
         let inner = self.menu.is_some_and(|m| m.kind == Kind::Providers);
-        let selected = Item::all().iter().position(|i| *i == Item::Fontes).unwrap_or(0);
+        let selected = Item::shown(&self.settings.now).iter().position(|i| *i == Item::Fontes).unwrap_or(0);
         self.menu = inner.then_some(Menu { kind: Kind::Settings, selected });
         self.hush();
     }
@@ -56,7 +56,7 @@ impl App {
 
     pub fn menu_rows(&self) -> Vec<Row> {
         match self.menu.map(|m| m.kind) {
-            Some(Kind::Settings) => Item::all()
+            Some(Kind::Settings) => Item::shown(&self.settings.now)
                 .into_iter()
                 .map(|i| match i {
                     Item::Procurar => {
@@ -108,7 +108,7 @@ impl App {
         let Some(m) = &mut self.menu else { return };
         m.selected = row;
         match m.kind {
-            Kind::Settings => match Item::all().get(row) {
+            Kind::Settings => match Item::shown(&self.settings.now).get(row) {
                 Some(Item::Procurar) => self.ask_update(),
                 Some(Item::Fontes) => self.toggle_menu(Kind::Providers),
                 Some(Item::Sair) => self.quit = true,

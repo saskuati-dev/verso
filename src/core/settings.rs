@@ -22,14 +22,30 @@ pub struct Janela {
     pub opacidade: f64,
     pub opacidade_mouse: f64,
     pub desfoque: bool,
-    pub vidro: bool,
+    pub liquid_glass: bool,
     pub cantos: u32,
 }
 
 impl Janela {
-    /// Raio dos cantos; o vidro precisa de uma borda curva para pegar luz.
+    /// Raio dos cantos em uso; o liquid glass tem os seus.
     pub fn raio(&self) -> u32 {
-        if self.vidro { self.cantos.max(18) } else { self.cantos }
+        if self.liquid_glass { 22 } else { self.cantos }
+    }
+
+    #[cfg(unix)]
+    pub fn fosco(&self) -> bool {
+        self.liquid_glass || self.desfoque
+    }
+
+    /// Quanto o fundo escurece; `hover` vai de 0 a 1. Sem desfoque atrás, o vidro
+    /// precisa de mais tinta para a letra não se misturar com o que há embaixo.
+    pub fn tinta(&self, hover: f32, blur: bool) -> f32 {
+        let (a, b) = match (self.liquid_glass, blur) {
+            (true, true) => (0.24, 0.38),
+            (true, false) => (0.55, 0.70),
+            _ => (self.opacidade as f32, self.opacidade_mouse as f32),
+        };
+        a + (b - a) * hover
     }
 }
 
@@ -109,7 +125,7 @@ impl Default for Janela {
             opacidade: 0.65,
             opacidade_mouse: 0.80,
             desfoque: true,
-            vidro: false,
+            liquid_glass: false,
             cantos: 0,
         }
     }
@@ -135,7 +151,7 @@ pub enum Item {
     OpacidadeMouse,
     #[cfg_attr(windows, allow(dead_code))]
     Desfoque,
-    Vidro,
+    LiquidGlass,
     Cantos,
     Tamanho,
     Alinhamento,
@@ -176,11 +192,11 @@ impl Item {
         use Item::*;
         vec![
             SempreVisivel,
+            LiquidGlass,
             Opacidade,
             OpacidadeMouse,
             #[cfg(unix)]
             Desfoque,
-            Vidro,
             Cantos,
             Tamanho,
             Alinhamento,
@@ -195,6 +211,12 @@ impl Item {
         ]
     }
 
+    /// Os que fazem efeito agora: o liquid glass assume a aparência do fundo.
+    pub fn shown(now: &Settings) -> Vec<Self> {
+        let taken = |i: &Self| matches!(i, Self::Opacidade | Self::OpacidadeMouse | Self::Desfoque | Self::Cantos);
+        Self::all().into_iter().filter(|i| !(now.janela.liquid_glass && taken(i))).collect()
+    }
+
     pub fn providers() -> Vec<Self> {
         SUPPORTED_PROVIDERS.iter().map(|p| Self::Provider(p)).collect()
     }
@@ -205,7 +227,7 @@ impl Item {
             Self::Opacidade => "Opacidade".into(),
             Self::OpacidadeMouse => "Opacidade com o mouse".into(),
             Self::Desfoque => "Fundo fosco".into(),
-            Self::Vidro => "Vidro líquido".into(),
+            Self::LiquidGlass => "Liquid glass".into(),
             Self::Cantos => "Cantos arredondados".into(),
             Self::Tamanho => "Tamanho do texto".into(),
             Self::Alinhamento => "Alinhamento da letra".into(),
@@ -229,7 +251,7 @@ impl Settings {
             Item::Opacidade => format!("{:.0}%", self.janela.opacidade * 100.0),
             Item::OpacidadeMouse => format!("{:.0}%", self.janela.opacidade_mouse * 100.0),
             Item::Desfoque => onoff(self.janela.desfoque),
-            Item::Vidro => onoff(self.janela.vidro),
+            Item::LiquidGlass => onoff(self.janela.liquid_glass),
             Item::Cantos => format!("{} px", self.janela.cantos),
             Item::Tamanho => format!("{}", self.texto.tamanho),
             Item::Alinhamento => match self.texto.alinhamento {
@@ -276,7 +298,7 @@ impl Settings {
                 ("janela", "opacidade_mouse", j.opacidade_mouse.into())
             }
             Item::Desfoque => ("janela", "desfoque", flip(&mut j.desfoque)),
-            Item::Vidro => ("janela", "vidro", flip(&mut j.vidro)),
+            Item::LiquidGlass => ("janela", "liquid_glass", flip(&mut j.liquid_glass)),
             Item::Cantos => {
                 j.cantos = step(j.cantos.into(), 4.0 * d, 0.0, 32.0) as u32;
                 ("janela", "cantos", i64::from(j.cantos).into())
