@@ -301,7 +301,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
     // SAFETY: consulta sem efeitos.
     let scale = f64::from(unsafe { GetDpiForSystem() }.max(96)) / 96.0;
 
-    let (app, mut events) = App::new([89; 3], pinned)?;
+    let (app, mut events) = App::new(super::BEHIND, pinned)?;
     let mut p = Panel::new(app)?;
     p.screens = screens(scale);
     let mut win = Window { hwnd, scale, at: (0.0, 0.0), held: (0.0, 0.0), top: None, shown: false };

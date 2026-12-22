@@ -12,6 +12,10 @@ pub use wayland::run;
 #[cfg(windows)]
 pub use windows::{complain, run};
 
+/// Fundo típico atrás do texto, para a cor da capa. Sobre algo mais claro, quem
+/// garante a leitura é a sombra do texto.
+const BEHIND: [u8; 3] = [51; 3];
+
 type Failure = Box<dyn std::error::Error>;
 
 /// Garante uma janela só; vale enquanto o valor devolvido existir.

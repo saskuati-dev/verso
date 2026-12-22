@@ -272,29 +272,36 @@ impl Scene<'_> {
             if f <= 0.0 { 1.0 } else { ((v - a).min(b - 1 - v) as f32 / (f * s)).clamp(0.0, 1.0) }
         };
         let data = self.pm.data_mut();
-        for run in shaped[k].layout_runs() {
-            let base = y + run.line_y;
-            if base < clip.y - 40.0 || base > clip.y + clip.h + 40.0 {
-                continue;
+        // Uma sombra curta por baixo mantém o texto legível sobre qualquer fundo.
+        let mut draw = |shift: (f32, f32), strength: f32, color: &dyn Fn(&LayoutGlyph) -> Rgb| {
+            for run in shaped[k].layout_runs() {
+                let base = y + run.line_y;
+                if base < clip.y - 40.0 || base > clip.y + clip.h + 40.0 {
+                    continue;
+                }
+                for g in run.glyphs {
+                    let ph = g.physical(((x + shift.0) * s, (base + shift.1) * s), s);
+                    let c = color(g);
+                    glyphs.with_pixels(fonts, ph.cache_key, Color::rgb(c[0], c[1], c[2]), |dx, dy, c| {
+                        let (px, py) = (ph.x + dx, ph.y + dy);
+                        if px < x0 || px >= x1 || py < y0 || py >= y1 || c.a() == 0 {
+                            return;
+                        }
+                        let a = f32::from(c.a()) / 255.0 * near(px, x0, x1, fade.0) * near(py, y0, y1, fade.1);
+                        let a = a * strength;
+                        let i = (py * pw + px) as usize * 4;
+                        let c = [f32::from(c.r()), f32::from(c.g()), f32::from(c.b()), 255.0];
+                        for (d, v) in data[i..i + 4].iter_mut().zip(c) {
+                            *d = (v * a + f32::from(*d) * (1.0 - a)).round() as u8;
+                        }
+                    });
+                }
             }
-            for g in run.glyphs {
-                let ph = g.physical((x * s, base * s), s);
-                let c = color(g);
-                glyphs.with_pixels(fonts, ph.cache_key, Color::rgb(c[0], c[1], c[2]), |dx, dy, c| {
-                    let (px, py) = (ph.x + dx, ph.y + dy);
-                    if px < x0 || px >= x1 || py < y0 || py >= y1 || c.a() == 0 {
-                        return;
-                    }
-                    let a = f32::from(c.a()) / 255.0 * near(px, x0, x1, fade.0) * near(py, y0, y1, fade.1);
-                    let i = (py * pw + px) as usize * 4;
-                    for (n, v) in [f32::from(c.r()), f32::from(c.g()), f32::from(c.b()), 255.0].into_iter().enumerate()
-                    {
-                        let d = &mut data[i + n];
-                        *d = (v * a + f32::from(*d) * (1.0 - a)).round() as u8;
-                    }
-                });
-            }
+        };
+        for shift in [(0.0, 1.0), (1.0, 0.0), (-1.0, 0.0), (0.0, -1.0)] {
+            draw(shift, 0.28, &|_| [0; 3]);
         }
+        draw((0.0, 0.0), 1.0, &color);
     }
 
     /// Uma linha de texto que, se não couber, corre enquanto o mouse está na janela.

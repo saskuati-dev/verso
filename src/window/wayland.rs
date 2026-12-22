@@ -93,7 +93,7 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
         |_| "Este ambiente não permite janelas flutuantes de aplicativos (falta layer-shell). Use: verso --terminal",
     )?;
     let shm = Shm::bind(&globals, &qh)?;
-    let (app, mut events) = App::new([89; 3], pinned)?;
+    let (app, mut events) = App::new(super::BEHIND, pinned)?;
     let mut win = Window {
         registry: RegistryState::new(&globals),
         seats: SeatState::new(&globals, &qh),

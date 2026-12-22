@@ -175,9 +175,6 @@ impl Panel {
 
     /// Desenha e anota as áreas clicáveis e a hora do próximo quadro.
     pub fn draw(&mut self, w: u32, h: u32, scale: f32) -> Pixmap {
-        // Contraste contra o pior caso: a janela sobre um fundo branco.
-        let behind = (255.0 * (1.0 - self.app.settings.now.janela.opacidade)).round() as u8;
-        self.app.set_background([behind; 3]);
         let (image, hits, again) = self.painter.draw(&self.app, &self.view, w, h, scale);
         self.hits = hits;
         self.dirty = again == Again::Now;

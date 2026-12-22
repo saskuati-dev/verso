@@ -63,7 +63,7 @@ pub struct App {
 }
 
 impl App {
-    /// `background`: fundo mais claro sobre o qual a cor de destaque precisa ser legível.
+    /// `background`: fundo sobre o qual a cor de destaque precisa ser legível.
     pub fn new(background: Rgb, pinned: Option<String>) -> Result<(Self, mpsc::Receiver<Event>), String> {
         let (tx, rx) = mpsc::channel(32);
         let poll = tx.clone();
@@ -420,21 +420,13 @@ impl App {
         self.recolor();
     }
 
-    /// Fundo mais claro sobre o qual a cor de destaque precisa ser legível.
-    pub fn set_background(&mut self, c: Rgb) {
-        if c != self.background {
-            self.background = c;
-            self.recolor();
-        }
-    }
-
     fn recolor(&mut self) {
-        let base = match color::parse(&self.settings.now.texto.destaque) {
-            Some(c) => Some(RgbImage::from_pixel(1, 1, image::Rgb(c))),
-            None => self.cover.as_ref().map(|i| image::imageops::thumbnail(i, 64, 64)),
-        };
-        let base = base.unwrap_or_else(|| RgbImage::from_pixel(1, 1, image::Rgb([128; 3])));
-        self.accent = color::accent(&base, self.background);
+        if let Some(chosen) = color::parse(&self.settings.now.texto.destaque) {
+            self.accent = chosen;
+            return;
+        }
+        let small = self.cover.as_ref().map(|i| image::imageops::thumbnail(i, 64, 64));
+        self.accent = small.map_or(color::DEFAULT, |i| color::accent(&i, self.background));
     }
 
     pub fn cycle_source(&mut self) {
