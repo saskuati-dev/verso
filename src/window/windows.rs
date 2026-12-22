@@ -4,6 +4,7 @@
 //! laço assíncrono, junto com o player e a letra.
 
 use super::Failure;
+use super::backdrop::Backdrop;
 use super::panel::{Button, Cursor, Panel, Screen};
 use crate::core::app::App;
 use std::sync::OnceLock;
@@ -41,6 +42,8 @@ enum Input {
     Up(Button, i32, i32),
     Wheel(f32),
     Screens,
+    /// Há uma imagem nova do que está atrás, ou a captura parou.
+    Behind,
     Close,
 }
 
@@ -187,9 +190,52 @@ struct Window {
     held: (f64, f64),
     top: Option<bool>,
     shown: bool,
+    behind: Behind,
+    /// Já avisou que a janela sai dos prints.
+    told: bool,
+}
+
+/// Captura do fundo para o liquid glass.
+enum Behind {
+    Off,
+    On(Backdrop),
+    /// O sistema não deixou: fica o vidro sem lente, até religarem a opção ou mudarem as telas.
+    Refused,
 }
 
 impl Window {
+    /// Liga, move ou desliga a captura conforme os ajustes, e entrega a imagem ao desenho.
+    fn look_behind(&mut self, p: &mut Panel, pos: POINT, (w, h): (i32, i32)) {
+        let place = [pos.x, pos.y, w, h];
+        if !p.app.settings.now.janela.liquid_glass {
+            self.behind = Behind::Off;
+        } else if matches!(self.behind, Behind::Off) {
+            let changed = || {
+                if let Some(tx) = INPUT.get() {
+                    let _ = tx.send(Input::Behind);
+                }
+            };
+            self.behind = Backdrop::start(self.hwnd, place, changed).map_or(Behind::Refused, Behind::On);
+            // Ao abrir já ligado, quem ligou já sabe.
+            if self.shown && !self.told && matches!(self.behind, Behind::On(_)) {
+                self.told = true;
+                p.app.say("Com o vidro, o verso não aparece em prints e gravações");
+            }
+        }
+        if let Behind::On(b) = &mut self.behind {
+            b.place(place);
+        }
+        let shot = match &self.behind {
+            Behind::On(b) => b.shot(),
+            _ => None,
+        };
+        p.view.blur = shot.is_some();
+        p.view.behind = shot.map(|s| {
+            let at = (pos.x - s.at.0, pos.y - s.at.1);
+            (s, at)
+        });
+    }
+
     fn local(&self, p: &Panel, (x, y): (i32, i32)) -> (f64, f64) {
         let from = if p.pressed() { self.held } else { self.at };
         (f64::from(x) / self.scale - from.0, f64::from(y) / self.scale - from.1)
@@ -205,9 +251,11 @@ impl Window {
         let Some(s) = p.chosen().map(|i| p.screens[i].clone()) else { return Ok(()) };
         let g = p.fitted(&s);
         self.at = p.corner(&s);
+        let pos = POINT { x: (self.at.0 * self.scale).round() as i32, y: (self.at.1 * self.scale).round() as i32 };
+        let real = |v: i32| (f64::from(v) * self.scale).round() as i32;
+        self.look_behind(p, pos, (real(g.w), real(g.h)));
         let image = p.draw(g.w as u32, g.h as u32, self.scale as f32);
         let (w, h) = (image.width() as i32, image.height() as i32);
-        let pos = POINT { x: (self.at.0 * self.scale).round() as i32, y: (self.at.1 * self.scale).round() as i32 };
 
         // SAFETY: `bits` aponta para w*h pixels de 4 bytes enquanto `bitmap` existir.
         unsafe {
@@ -304,7 +352,16 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
     let (app, mut events) = App::new(super::BEHIND, pinned)?;
     let mut p = Panel::new(app)?;
     p.screens = screens(scale);
-    let mut win = Window { hwnd, scale, at: (0.0, 0.0), held: (0.0, 0.0), top: None, shown: false };
+    let mut win = Window {
+        hwnd,
+        scale,
+        at: (0.0, 0.0),
+        held: (0.0, 0.0),
+        top: None,
+        shown: false,
+        behind: Behind::Off,
+        told: false,
+    };
     let mut last = Instant::now() - FRAME;
     let mut fine = false;
     loop {
@@ -354,6 +411,14 @@ pub async fn run(pinned: Option<String>) -> Result<(), Failure> {
                 Input::Wheel(steps) => p.wheel(steps * 28.0),
                 Input::Screens => {
                     p.screens = screens(scale);
+                    // As telas mudaram: a captura recomeça.
+                    win.behind = Behind::Off;
+                    p.dirty = true;
+                }
+                Input::Behind => {
+                    if matches!(&win.behind, Behind::On(b) if b.ended()) {
+                        win.behind = Behind::Refused;
+                    }
                     p.dirty = true;
                 }
                 Input::Close => p.quit = true,

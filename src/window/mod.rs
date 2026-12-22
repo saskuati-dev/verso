@@ -1,6 +1,10 @@
 //! Janela flutuante: fica sobre as outras e não rouba o teclado.
 
+#[cfg(windows)]
+mod backdrop;
 mod draw;
+#[cfg(any(windows, test))]
+mod lens;
 mod panel;
 #[cfg(unix)]
 mod wayland;

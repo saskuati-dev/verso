@@ -9,6 +9,7 @@ largura = 340
 altura = 220
 sempre_visivel = true   # ficar sobre as outras janelas
 liquid_glass = false    # aparência de vidro; ligado, ignora as quatro opções abaixo
+                        # (no Windows, a janela deixa de aparecer em prints e gravações)
 opacidade = 0.65        # 0 = transparente, 1 = sólido
 opacidade_mouse = 0.8   # com o mouse em cima
 desfoque = true         # fundo fosco, onde o sistema oferece

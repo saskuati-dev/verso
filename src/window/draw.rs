@@ -61,6 +61,10 @@ pub struct View {
     pub menu_scroll: f32,
     /// O sistema desfoca o que está atrás da janela.
     pub blur: bool,
+    /// O que está atrás, quando é o verso que desenha o vidro, e onde a janela
+    /// fica dentro dessa imagem.
+    #[cfg(windows)]
+    pub behind: Option<(super::backdrop::Shot, (i32, i32))>,
 }
 
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -106,6 +110,8 @@ pub struct Painter {
     hover: f32,
     /// Reflexos do vidro, refeitos só quando o tamanho muda.
     glass: Option<((u32, u32, u32), Pixmap)>,
+    #[cfg(windows)]
+    bent: Option<((u64, (i32, i32), u32, u32), Pixmap)>,
     last: Instant,
 }
 
@@ -138,6 +144,8 @@ impl Painter {
             scroll_track: String::new(),
             hover: 0.0,
             glass: None,
+            #[cfg(windows)]
+            bent: None,
             last: Instant::now(),
         })
     }
@@ -182,6 +190,8 @@ impl Painter {
         let j = &set.janela;
         let opacity = j.tinta(s.p.hover, v.blur);
         let all = Area::new(0.0, 0.0, w as f32, h as f32);
+        #[cfg(windows)]
+        s.behind(v, j.raio() as f32);
         s.rect(all, [0, 0, 0], opacity);
         s.window(app, v, all, dt);
         if j.liquid_glass {
@@ -259,6 +269,24 @@ fn reflections(w: u32, h: u32, radius: f32, scale: f32) -> Option<Pixmap> {
 }
 
 impl Scene<'_> {
+    /// Pinta o fundo já curvado pela lente; só refaz a conta quando ele muda.
+    #[cfg(windows)]
+    fn behind(&mut self, v: &View, radius: f32) {
+        let Some((shot, at)) = v.behind.as_ref().filter(|_| self.glass) else {
+            self.p.bent = None;
+            return;
+        };
+        let (w, h) = (self.pm.width(), self.pm.height());
+        let key = (shot.id, *at, w, h);
+        if self.p.bent.as_ref().is_none_or(|(k, _)| *k != key) {
+            let from = (at.0 as f32, at.1 as f32);
+            self.p.bent = super::lens::bend(&shot.picture, from, w, h, radius, self.scale).map(|b| (key, b));
+        }
+        if let Some((_, b)) = &self.p.bent {
+            self.pm.data_mut().copy_from_slice(b.data());
+        }
+    }
+
     fn shine(&mut self, radius: f32) {
         let (w, h) = (self.pm.width(), self.pm.height());
         let key = (w, h, (radius * self.scale) as u32);
@@ -467,6 +495,13 @@ impl Scene<'_> {
         let o = j.tinta(self.p.hover, v.blur);
         let mut paint = Self::paint([0; 3], o);
         paint.blend_mode = tiny_skia::BlendMode::Source;
+        // Quando o vidro é desenhado aqui, o fundo é ele, e não o vazio.
+        #[cfg(windows)]
+        if let Some((_, b)) = &self.p.bent {
+            let from = ((a.y * self.scale).round() as usize * b.width() as usize * 4).min(b.data().len());
+            self.pm.data_mut()[from..].copy_from_slice(&b.data()[from..]);
+            paint.blend_mode = tiny_skia::BlendMode::SourceOver;
+        }
         if let Some(r) = Rect::from_xywh(a.x, a.y, a.w, a.h) {
             self.pm.fill_rect(r, &paint, Transform::from_scale(self.scale, self.scale), None);
         }

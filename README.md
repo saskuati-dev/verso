@@ -97,10 +97,15 @@ letra e players a ignorar.
 ### Liquid glass
 
 Nos ajustes, *Liquid glass* dá à janela aparência de vidro e assume opacidade,
-fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz; no KDE
-Plasma, também o desfoque.
+fundo fosco e cantos. Em qualquer sistema vem a borda que pega luz.
 
-Para o fundo se curvar na borda, como numa lente, o KWin precisa de um efeito que
+No Windows (10 2004 ou mais novo) o fundo também é desfocado e se curva na borda,
+como numa lente. Para isso o verso captura o monitor onde está, só na memória e só
+enquanto o vidro está ligado; nada é gravado nem enviado. Nesse tempo a janela não
+aparece em prints, gravações nem no compartilhamento de tela, e o Windows 10 pode
+mostrar uma borda amarela no monitor.
+
+No KDE Plasma vem o desfoque; para a curva, o KWin precisa de um efeito que
 fica em [`kwin/`](kwin) e só age na janela do verso. Com os pacotes de
 desenvolvimento do KWin (no Fedora, `sudo dnf install cmake gcc-c++
 extra-cmake-modules kwin-devel`):
