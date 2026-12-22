@@ -1,0 +1,19 @@
+name: release
+on:
+  push:
+    tags: ["v*"]
+permissions:
+  contents: write
+jobs:
+  pacotes:
+    runs-on: ubuntu-22.04 # glibc antiga: o binário abre em mais distros
+    steps:
+      - uses: actions/checkout@v4
+      - run: rustup toolchain install stable --profile minimal --target x86_64-pc-windows-msvc && rustup default stable
+      - run: cargo test --release --locked
+      - run: cargo build --release --locked
+      - run: cargo install --locked cargo-deb cargo-generate-rpm
+      - run: packaging/pacotes.sh
+      - run: gh release create "$GITHUB_REF_NAME" dist/* --generate-notes
+        env:
+          GH_TOKEN: ${{ github.token }}

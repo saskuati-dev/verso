@@ -1,0 +1,59 @@
+[package]
+name = "verso"
+version = "0.1.0"
+edition = "2024"
+license = "MIT"
+repository = "https://github.com/saskuati-dev/verso"
+readme = "README.md"
+authors = ["saskuati-dev"]
+description = "Letra, capa e controles para qualquer player do Linux (MPRIS)"
+
+[dependencies]
+# Motor de letras de BEST8OY/LyricsMPRIS-Rust (veja crates/lyricsmpris/ORIGEM.md).
+lyricsmpris = { path = "crates/lyricsmpris" }
+zbus = { version = "6", default-features = false, features = ["tokio", "service"] }
+tokio = { version = "1.54", features = ["rt-multi-thread", "macros", "sync", "time", "fs"] }
+futures-util = "0.3"
+reqwest = { version = "0.13", features = ["gzip"] }
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp"] }
+ratatui = "0.30"
+crossterm = { version = "0.29", features = ["event-stream"] }
+clap = { version = "4.6", features = ["derive"] }
+serde_json = "1"
+base64 = "0.22"
+dirs = "6"
+rusqlite = { version = "0.44", features = ["bundled"] }
+urlencoding = "2.1"
+unicode-width = "0.2"
+
+[workspace]
+members = ["crates/lyricsmpris"]
+
+[profile.release]
+lto = "thin"
+strip = true
+
+[package.metadata.deb]
+maintainer = "saskuati-dev <saskuati-dev@users.noreply.github.com>"
+section = "sound"
+depends = "libc6 (>= 2.35), libgcc-s1"
+assets = [
+  ["target/release/verso", "usr/bin/", "755"],
+  ["packaging/verso.desktop", "usr/share/applications/", "644"],
+  ["packaging/verso.svg", "usr/share/icons/hicolor/scalable/apps/", "644"],
+  ["packaging/verso-qobuz.service", "usr/lib/systemd/user/", "644"],
+  ["README.md", "usr/share/doc/verso/", "644"],
+  ["LICENSE", "usr/share/doc/verso/", "644"],
+  ["crates/lyricsmpris/LICENSE", "usr/share/doc/verso/LICENSE.lyricsmpris", "644"],
+]
+
+[package.metadata.generate-rpm]
+assets = [
+  { source = "target/release/verso", dest = "/usr/bin/", mode = "755" },
+  { source = "packaging/verso.desktop", dest = "/usr/share/applications/", mode = "644" },
+  { source = "packaging/verso.svg", dest = "/usr/share/icons/hicolor/scalable/apps/", mode = "644" },
+  { source = "packaging/verso-qobuz.service", dest = "/usr/lib/systemd/user/", mode = "644" },
+  { source = "README.md", dest = "/usr/share/doc/verso/", mode = "644" },
+  { source = "LICENSE", dest = "/usr/share/doc/verso/", mode = "644" },
+  { source = "crates/lyricsmpris/LICENSE", dest = "/usr/share/doc/verso/LICENSE.lyricsmpris", mode = "644" },
+]

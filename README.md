@@ -1,0 +1,74 @@
+# verso
+
+Letra sincronizada, capa e controles no terminal, para **qualquer player do
+Linux** que use MPRIS: Spotify, VLC, mpv, Firefox, Chrome... e o Qobuz rodando
+no Wine.
+
+*Synced lyrics, cover art and controls in your terminal for any MPRIS media
+player on Linux. Interface in Brazilian Portuguese. Written in Rust.*
+
+- Segue sozinho a fonte que começou a tocar por último, ou só a que você fixar.
+- Clique num verso para pular até ele (se o player permitir).
+- Karaokê palavra por palavra, quando a letra tem esses tempos.
+- Cor de destaque tirada da capa, sempre com contraste verificado.
+- Atraso da letra ajustável e salvo por música, útil em clipes.
+
+## Instalar
+
+Baixe em [Releases](https://github.com/saskuati-dev/verso/releases):
+
+| Distro | Comando |
+|---|---|
+| Fedora, openSUSE | `sudo dnf install ./verso-*.rpm` (ou `zypper`) |
+| Debian 12+, Ubuntu 22.04+ | `sudo apt install ./verso_*.deb` |
+| Arch | `makepkg -si` com o `packaging/PKGBUILD` |
+| Outras (glibc 2.35+) | extraia o `.tar.gz` e copie `verso` para o seu `PATH` |
+
+Do código-fonte:
+
+    rustup target add x86_64-pc-windows-msvc   # para o ajudante do Qobuz
+    cargo build --release
+
+## Usar
+
+    verso                  segue a fonte que estiver tocando
+    verso --fontes         lista as fontes abertas
+    verso --fonte firefox  segue só uma fonte
+
+| Tecla / mouse | Ação |
+|---|---|
+| clique num verso | vai para ele |
+| clique na linha do topo | vai para aquele ponto |
+| espaço, `n`, `p` | pausa, próxima, anterior |
+| ← → | 5 s para trás / frente |
+| roda, ↑ ↓ | rola a letra (volta sozinha em 4 s) |
+| `+` `-` | atraso da letra |
+| Tab | troca ou fixa a fonte |
+| `r` | outra versão da letra |
+| `?` / `q` | ajuda / sair |
+
+A capa aparece como imagem no kitty, Ghostty e WezTerm, e em blocos coloridos
+nos outros terminais.
+
+## Qobuz no Wine
+
+O Qobuz não aparece para o Linux quando roda no Wine. A ponte resolve isso:
+
+    systemctl --user start verso-qobuz.service
+
+Ela só lê os arquivos que o próprio Qobuz grava e envia teclas de mídia. Como
+ele não tem um comando para pular, a ponte clica na barra de progresso dele;
+uma atualização que mude o visual pode quebrar essa parte.
+
+## Privacidade
+
+Para achar a letra, título, artista, álbum e duração da música são enviados a
+serviços de letras na internet. Para escolher quais, crie
+`~/.config/lyricsmpris/config.toml` (veja `crates/lyricsmpris/README.md`).
+
+## Créditos
+
+O motor de letras é o [LyricsMPRIS-Rust](https://github.com/BEST8OY/LyricsMPRIS-Rust),
+de BEST8OY (MIT), incluído em `crates/lyricsmpris`.
+
+Licença MIT. Projeto independente, sem vínculo com o Qobuz ou outros serviços.

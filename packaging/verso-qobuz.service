@@ -1,0 +1,7 @@
+[Unit]
+Description=Ponte MPRIS para o Qobuz no Wine
+
+[Service]
+# Termina sozinha quando o Qobuz fecha. Inicie junto com ele:
+#   systemctl --user start verso-qobuz.service
+ExecStart=/usr/bin/verso --ponte-qobuz

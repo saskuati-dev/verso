@@ -1,0 +1,28 @@
+# Arch Linux. Uso: makepkg -si
+pkgname=verso
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Letra, capa e controles para qualquer player do Linux (MPRIS)"
+arch=(x86_64)
+url="https://github.com/saskuati-dev/verso"
+license=(MIT)
+depends=(gcc-libs)
+makedepends=(rustup)
+source=("$pkgname-$pkgver.tar.gz::$url/archive/refs/tags/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+build() {
+  cd "$pkgname-$pkgver"
+  rustup target add x86_64-pc-windows-msvc
+  cargo build --release --locked
+}
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 target/release/verso -t "$pkgdir/usr/bin"
+  install -Dm644 packaging/verso.desktop -t "$pkgdir/usr/share/applications"
+  install -Dm644 packaging/verso.svg -t "$pkgdir/usr/share/icons/hicolor/scalable/apps"
+  install -Dm644 packaging/verso-qobuz.service -t "$pkgdir/usr/lib/systemd/user"
+  install -Dm644 LICENSE -t "$pkgdir/usr/share/licenses/$pkgname"
+  install -Dm644 crates/lyricsmpris/LICENSE "$pkgdir/usr/share/licenses/$pkgname/LICENSE.lyricsmpris"
+}

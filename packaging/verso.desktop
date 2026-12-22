@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=Verso
+Comment=Letra, capa e controles para qualquer player
+Comment[en]=Lyrics, cover and controls for any media player
+Exec=verso
+Icon=verso
+Terminal=true
+Categories=AudioVideo;Audio;ConsoleOnly;
+Keywords=letra;lyrics;mpris;karaoke;
