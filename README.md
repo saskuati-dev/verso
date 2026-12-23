@@ -109,10 +109,16 @@ window does not show up in screenshots, recordings or screen sharing, and Window
 
 On KDE Plasma you get the blur; for the bending, KWin needs an effect that lives
 in [`kwin/`](kwin) and only acts on verso's window. With KWin's development
-packages installed (on Fedora, `sudo dnf install cmake gcc-c++
-extra-cmake-modules kwin-devel`), run this from a copy of the repository:
+packages installed, run this:
 
 ```sh
+# Arch
+sudo pacman -S --needed git base-devel cmake extra-cmake-modules kwin vulkan-headers
+# Fedora
+sudo dnf install git cmake gcc-c++ extra-cmake-modules kwin-devel
+
+git clone https://github.com/saskuati-dev/verso
+cd verso
 kwin/instalar.sh
 ```
 
