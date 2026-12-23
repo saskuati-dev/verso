@@ -107,7 +107,7 @@ mostrar uma borda amarela no monitor.
 No KDE Plasma vem o desfoque; para a curva, o KWin precisa de um efeito que
 fica em [`kwin/`](kwin) e só age na janela do verso. Com os pacotes de
 desenvolvimento do KWin (no Fedora, `sudo dnf install cmake gcc-c++
-extra-cmake-modules kwin-devel`):
+extra-cmake-modules kwin-devel`), rode de uma cópia do repositório:
 
 ```sh
 kwin/instalar.sh
